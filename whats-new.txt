@@ -1,3 +1,1 @@
-Added: The project has a name, SignetBoard, and a logo
-Changed: The title page shows the SignetBoard logo
-Changed: The About page shows the new name and address
+Fixed: Scrolling in the menu, most of all Settings > Device, was slow

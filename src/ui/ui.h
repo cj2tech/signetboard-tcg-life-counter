@@ -25,6 +25,7 @@ void ui_player_panel_close();
 void ui_apply_theme();                 // Settings::theme -> colors + LVGL theme (then ui_rebuild)
 void ui_menu_open(int tab = 0);         // tab: index of the tab to show
 void ui_menu_close();
+void ui_menu_cover();                  // after a rebuild: no drawing of the game under the open menu
 void ui_dice_build(lv_obj_t *tab);     // Menu > Dice: dice and coin flip
 void ui_calc_build(lv_obj_t *tab);     // Menu > Calculator: sums applied to players
 void ui_tools_close();
@@ -81,6 +82,7 @@ void ui_title_open();
 void ui_title_close();
 void ui_title_refresh();               // after a theme change; no-op if closed
 void ui_title_update();                // linked boards changed the game: game details on Resume
+void ui_title_hide(bool on);           // under the open menu: not drawn
 bool ui_title_is_open();
 bool ui_game_in_progress();            // something to resume or lose
 void ui_end_game();                    // clears the game, leaves the table (a host ends it for everyone), title page

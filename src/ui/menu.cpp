@@ -1095,6 +1095,28 @@ static void build_tab(int t)
     }
 }
 
+// The menu hides the whole screen, but LVGL would still draw the game under it
+// every time a page scrolls. This object lies over the game while the menu is
+// open: it draws nothing itself and tells LVGL to skip everything below it.
+static lv_obj_t *s_cover;
+
+static void cover_cb(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_DELETE) s_cover = nullptr;   // the game screen was built again
+    else ((lv_cover_check_info_t *)lv_event_get_param(e))->res = LV_COVER_RES_COVER;
+}
+
+void ui_menu_cover()
+{
+    if (!s_menu || s_cover) return;
+    s_cover = lv_obj_create(lv_scr_act());
+    theme::plain(s_cover);
+    lv_obj_set_size(s_cover, 320, 480);
+    lv_obj_clear_flag(s_cover, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(s_cover, cover_cb, LV_EVENT_COVER_CHECK, nullptr);
+    lv_obj_add_event_cb(s_cover, cover_cb, LV_EVENT_DELETE, nullptr);
+}
+
 void ui_menu_open(int start_tab)
 {
     ui_player_panel_close();
@@ -1144,7 +1166,7 @@ void ui_menu_open(int start_tab)
     s_tv = lv_tabview_create(s_menu, LV_DIR_TOP, 0);
     lv_obj_set_size(s_tv, lv_pct(100), 480 - HEAD - SUB - 2 * lv_obj_get_style_border_width(s_menu, 0));   // inside the frame some themes have
     lv_obj_set_pos(s_tv, 0, HEAD);
-    lv_obj_set_style_bg_color(s_tv, theme::surface(), 0);
+    lv_obj_set_style_bg_opa(s_tv, LV_OPA_TRANSP, 0);   // the menu's own background is right behind it
     lv_obj_add_flag(lv_tabview_get_tab_btns(s_tv), LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(lv_tabview_get_content(s_tv), LV_OBJ_FLAG_SCROLLABLE);   // tabs by tapping only
 
@@ -1155,6 +1177,8 @@ void ui_menu_open(int start_tab)
         s_built[i] = false;
     }
     show_tab(start_tab > 0 && start_tab < NUM_MENU_TABS ? start_tab : s_last_tab[GROUP_TOOLS]);
+    ui_menu_cover();
+    ui_title_hide(true);
     s_bat_timer = lv_timer_create(bat_timer_cb, 2000, nullptr);
     bat_timer_cb(nullptr);
     session_game().seal();
@@ -1184,6 +1208,8 @@ void ui_menu_close()
     ui_mana_close();
     lv_obj_del(s_menu);
     s_menu = nullptr;
+    if (s_cover) lv_obj_del(s_cover);
+    ui_title_hide(false);
     s_title = nullptr;
     s_tv = s_sub_row = nullptr;
     s_group_btn[0] = s_group_btn[1] = nullptr;

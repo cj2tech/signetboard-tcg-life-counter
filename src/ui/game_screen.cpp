@@ -1882,6 +1882,7 @@ void ui_rebuild()
     s_undo_until = 0;
     ui_refresh_all();
     ui_battery_badge();
+    ui_menu_cover();
     pick_tick();     // "who goes first" goes on where it was
 }
 

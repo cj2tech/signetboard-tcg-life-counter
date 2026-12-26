@@ -190,5 +190,11 @@ void ui_title_update()
     details(t, sizeof t);
     if (strcmp(t, lv_label_get_text(s_details))) lv_label_set_text(s_details, t);
 }
+void ui_title_hide(bool on)
+{
+    if (!s_title) return;
+    if (on) lv_obj_add_flag(s_title, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_clear_flag(s_title, LV_OBJ_FLAG_HIDDEN);
+}
 bool ui_title_is_open() { return s_title; }
 void ui_title_refresh() { if (s_title) { lv_obj_del(s_title); s_title = s_details = nullptr; ui_title_open(); } }
