@@ -1,6 +1,7 @@
 <p align="center">
   <a href="#features">Features</a> •
   <a href="#hardware">Hardware</a> •
+  <a href="#3d-printed-dev-case">Dev Case</a> •
   <a href="#requirements">Requirements</a> •
   <a href="#build-and-upload">Build and Upload</a> •
   <a href="#running-the-simulator">Simulator</a> •
@@ -56,6 +57,17 @@ board. Batteries with the same plug can be wired the other way around, which can
 damage the board.
 
 Other boards need changes to `lib/board_bsp/` and `src/hal/`.
+
+## 3D printed dev case
+
+A slim case for the bare board, with every port and button within reach. The files are in
+[`3d models/Dev Case`](3d%20models/Dev%20Case), and you can also get it from
+[MakerWorld](https://makerworld.com/en/models/3929518-slim-case-for-3-5-esp32-s3-lcdwiki-hosyond).
+
+- Print `dev-tray.stl`, `cover-top.stl` and `cover-bottom.stl` as they load, without supports.
+- You also need four M2 x 8 socket head screws. They thread straight into the plastic.
+
+It has no room for a battery or speaker inside.
 
 ## Requirements
 
