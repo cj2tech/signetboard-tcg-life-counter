@@ -145,8 +145,8 @@ The first start downloads about 110 MB and takes a few minutes.
 
 | Key | What it does |
 |---|---|
+| P | Press power button. See the [wiki](https://github.com/cj2tech/signetboard-tcg-life-counter/wiki/Settings#lock-and-sleep) for details |
 | F5 | Rebuild and restart |
-| P | The power button: press to lock and unlock, hold 3 seconds for sleep |
 | F6 | Next battery level |
 | F12 | Save a picture of the screen |
 
