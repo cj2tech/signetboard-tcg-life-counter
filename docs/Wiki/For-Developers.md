@@ -4,7 +4,7 @@ To build it and put it on a board, see [[Getting Started]].
 
 ## Where to look
 
-| | |
+| Page | What it covers |
 |---|---|
 | [How the code is organized](https://github.com/cj2tech/signetboard-tcg-life-counter/blob/main/docs/code.md) | Folders, how changes and linked boards work, publishing a version |
 | [Simulator](https://github.com/cj2tech/signetboard-tcg-life-counter/blob/main/tools/simulator/README.md) | Try a change on your PC. The window rebuilds when you save a file |

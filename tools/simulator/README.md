@@ -26,7 +26,7 @@ minutes. After that it only compiles what changed.
 
 ## Using it
 
-| | |
+| Action or key | What it does |
 |---|---|
 | Click, hold, drag | Touch |
 | Save a file in `src` | The window rebuilds and restarts by itself |
@@ -53,7 +53,7 @@ Linux:
 sh tools/simulator/start-simulator.sh --boards 2
 ```
 
-| Option | |
+| Option | What it does |
 |---|---|
 | `--boards 2` | Opens 2 boards (up to 8) that can link with each other |
 | `--zoom 2` | Window size, 1 = as many pixels as the board |

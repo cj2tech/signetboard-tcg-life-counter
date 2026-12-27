@@ -45,7 +45,7 @@ Starting life and commander damage only count from the next new game.
 These work with the optional [power button](Getting-Started#power-button-optional). Without
 one, you can still use auto lock by setting **Unlock with** to **Tap**.
 
-| | Lock | Sleep |
+| Mode | Lock | Sleep |
 |---|---|---|
 | Start it | Press the button | Hold the button for 3 seconds, then tap **Sleep** |
 | End it | Press the button, or tap the screen if **Unlock with** allows it | Hold the button for 3 seconds |
@@ -67,7 +67,7 @@ at least 10 seconds before it locks.
 The backlight uses more than half of the board's power, so locking saves the most during a
 game. Sleep is for between games.
 
-| | Power use | A full 4000 mAh battery lasts about |
+| State | Power use | A full 4000 mAh battery lasts about |
 |---|---|---|
 | Screen on, full brightness | 200 mA | 20 hours |
 | Locked | 80 mA | 2 days |
