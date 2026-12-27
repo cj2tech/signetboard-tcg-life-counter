@@ -295,9 +295,8 @@ static void confirm_cb(lv_event_t *e)
     ui_sound_up();
 }
 
-void ui_ask(const char *title, const char *text, lv_event_cb_t cb, void *user)
+static lv_obj_t *msg_box(const char *title, const char *text, const char **btns, lv_event_cb_t cb, void *user)
 {
-    static const char *btns[] = {"Yes", "Cancel", ""};
     lv_obj_t *m = lv_msgbox_create(nullptr, title, text, btns, false);
     lv_obj_set_width(m, 280);
     lv_obj_center(m);
@@ -308,6 +307,13 @@ void ui_ask(const char *title, const char *text, lv_event_cb_t cb, void *user)
     style_btnm(bm);
     lv_obj_set_height(bm, 48);
     lv_obj_add_event_cb(m, cb, LV_EVENT_VALUE_CHANGED, user);
+    return m;
+}
+
+void ui_ask(const char *title, const char *text, lv_event_cb_t cb, void *user)
+{
+    static const char *btns[] = {"Yes", "Cancel", ""};
+    msg_box(title, text, btns, cb, user);
 }
 static void ask(const char *title, const char *text, uintptr_t what) { ui_ask(title, text, confirm_cb, (void *)what); }
 
@@ -841,6 +847,170 @@ static void build_battery_row(lv_obj_t *tab)
     bat_timer_cb(nullptr);
 }
 
+// Auto dim: a switch, and how long after the last touch (gray while off)
+static const uint16_t DIM_CHOICES[] = {15, 30, 45, 60, 120, 300};
+static lv_obj_t *s_dim_dd;
+
+static void refresh_dim_row()
+{
+    const bool on = session_dim().on;
+    if (on) lv_obj_clear_state(s_dim_dd, LV_STATE_DISABLED);
+    else lv_obj_add_state(s_dim_dd, LV_STATE_DISABLED);
+    lv_obj_set_style_opa(lv_obj_get_parent(s_dim_dd), on ? LV_OPA_COVER : LV_OPA_40, 0);
+}
+
+static void dim_cb(lv_event_t *e)
+{
+    session_set_dim(lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED), dim_secs(session_dim()));
+    refresh_dim_row();
+    ui_sound_click();
+}
+
+static void dim_time_cb(lv_event_t *e)
+{
+    session_set_dim(session_dim().on, DIM_CHOICES[lv_dropdown_get_selected(lv_event_get_target(e))]);
+}
+
+static void build_dim_rows(lv_obj_t *tab)
+{
+    switch_row(tab, "Auto dim", session_dim().on, dim_cb);
+    lv_obj_t *r = row(tab, 48);
+    theme::label(r, "Dim after", &lv_font_montserrat_16, theme::text());
+    lv_obj_t *d = s_dim_dd = lv_dropdown_create(r);
+    touch_guard(d);
+    theme::dropdown_text(d);
+    lv_dropdown_set_options(d, "15 s\n30 s\n45 s\n1 min\n2 min\n5 min");
+    lv_obj_set_width(d, 100);
+    lv_obj_set_style_bg_color(d, theme::surface_hi(), 0);
+    lv_obj_set_style_text_color(d, theme::text(), 0);
+    lv_obj_set_style_border_width(d, 0, 0);
+    theme::trim(d);
+    int sel = 1;
+    for (int i = 0; i < (int)(sizeof(DIM_CHOICES) / sizeof(DIM_CHOICES[0])); i++)
+        if (DIM_CHOICES[i] == dim_secs(session_dim())) sel = i;
+    lv_dropdown_set_selected(d, sel);
+    lv_obj_add_event_cb(d, dim_time_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+    refresh_dim_row();
+}
+
+// The added power button: what unlocking shows, and how long after locking the board goes to sleep
+static const uint8_t LOCK_CHOICES[] = {15, 30, 45, 60, 120, 0};   // minutes, 0 = never
+
+static void unlock_to_cb(lv_event_t *e)
+{
+    session_set_lock(lv_dropdown_get_selected(lv_event_get_target(e)) == 1, lock_sleep_mins(session_lock()));
+}
+
+static void lock_time_cb(lv_event_t *e)
+{
+    session_set_lock(session_lock().to_title, LOCK_CHOICES[lv_dropdown_get_selected(lv_event_get_target(e))]);
+}
+
+static lv_obj_t *lock_dropdown(lv_obj_t *tab, const char *text, const char *options, int sel, int w, lv_event_cb_t cb)
+{
+    lv_obj_t *r = row(tab, 48);
+    theme::label(r, text, &lv_font_montserrat_16, theme::text());
+    lv_obj_t *d = lv_dropdown_create(r);
+    touch_guard(d);
+    theme::dropdown_text(d);
+    lv_dropdown_set_options(d, options);
+    lv_obj_set_width(d, w);
+    lv_obj_set_style_bg_color(d, theme::surface_hi(), 0);
+    lv_obj_set_style_text_color(d, theme::text(), 0);
+    lv_obj_set_style_border_width(d, 0, 0);
+    theme::trim(d);
+    lv_dropdown_set_selected(d, sel);
+    lv_obj_add_event_cb(d, cb, LV_EVENT_VALUE_CHANGED, nullptr);
+    return d;
+}
+
+static const uint8_t AUTO_LOCK_CHOICES[] = {0, 1, 2, 5, 10, 15, 30};   // minutes, 0 = never
+
+// "Power button needed": a time is only set once the button was seen to work,
+// as nothing else unlocks the screen (unless Unlock with has Tap).
+static lv_obj_t *s_btn_box, *s_btn_check, *s_btn_text, *s_btn_dd;
+static uint8_t   s_btn_mins;                 // picked, set once the button is pressed
+
+static void button_state(bool pressed)
+{
+    const lv_color_t c = lv_color_hex(theme::light() ? (pressed ? 0x1B7F3B : 0xC62828) : (pressed ? 0x3DDC6E : 0xFF5A52));
+    lv_obj_set_style_border_color(s_btn_check, c, 0);
+    lv_obj_set_style_text_color(s_btn_text, c, 0);
+    lv_obj_t *mark = lv_obj_get_child(s_btn_check, 0);
+    lv_obj_set_style_text_color(mark, c, 0);
+    lv_label_set_text(mark, pressed ? LV_SYMBOL_OK : "");
+    lv_label_set_text(s_btn_text, pressed ? "Button pressed!" : "Press button");
+}
+
+static void button_pressed()
+{
+    if (!s_btn_box || !s_btn_mins) return;
+    button_state(true);
+    session_set_auto_lock(s_btn_mins);
+    if (lv_obj_is_valid(s_btn_dd))
+        for (int i = 0; i < (int)sizeof(AUTO_LOCK_CHOICES); i++) if (AUTO_LOCK_CHOICES[i] == s_btn_mins) lv_dropdown_set_selected(s_btn_dd, i);
+    s_btn_mins = 0;
+    ui_sound_up();
+}
+
+static void button_box(lv_obj_t *dd, int mins)
+{
+    static const char *btns[] = {"OK", ""};
+    s_btn_dd = dd;
+    s_btn_mins = (uint8_t)mins;
+    lv_obj_t *m = s_btn_box = msg_box("Power button needed", "Only the added power button unlocks the screen. Press it now to check that it works, or set Unlock with to Tap.", btns,
+                                      [](lv_event_t *b) { ui_sound_click(); lv_msgbox_close(lv_event_get_current_target(b)); }, nullptr);
+    lv_obj_add_event_cb(m, [](lv_event_t *) { s_btn_box = nullptr; ui_power_test(nullptr); }, LV_EVENT_DELETE, nullptr);
+    lv_obj_t *r = lv_obj_create(m);
+    theme::plain(r);
+    lv_obj_set_size(r, lv_pct(100), 40);
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(r, 10, 0);
+    lv_obj_move_to_index(r, lv_obj_get_index(lv_msgbox_get_btns(m)));   // above OK
+    s_btn_check = lv_obj_create(r);
+    theme::plain(s_btn_check);
+    lv_obj_set_size(s_btn_check, 26, 26);
+    lv_obj_set_style_border_width(s_btn_check, 3, 0);
+    lv_obj_set_style_radius(s_btn_check, theme::rad(5), 0);
+    lv_obj_center(theme::label(s_btn_check, "", &lv_font_montserrat_16, theme::text()));
+    s_btn_text = theme::label(r, "", &lv_font_montserrat_20, theme::text());
+    button_state(false);
+    ui_power_test(button_pressed);
+}
+
+static void auto_lock_cb(lv_event_t *e)
+{
+    lv_obj_t *d = lv_event_get_target(e);
+    const int mins = AUTO_LOCK_CHOICES[lv_dropdown_get_selected(d)];
+    if (mins && !session_lock().seen && !unlock_tap(session_lock())) { lv_dropdown_set_selected(d, 0); button_box(d, mins); return; }
+    session_set_auto_lock(mins);
+}
+
+static lv_obj_t *s_auto_dd;
+
+static void unlock_with_cb(lv_event_t *e)
+{
+    session_set_unlock_with((UnlockWith)lv_dropdown_get_selected(lv_event_get_target(e)));
+    const int mins = session_lock().auto_mins;
+    if (unlock_tap(session_lock()) || !mins || session_lock().seen) return;
+    session_set_auto_lock(0);                    // the button was never seen to work: check it first
+    lv_dropdown_set_selected(s_auto_dd, 0);
+    button_box(s_auto_dd, mins);
+}
+
+static void build_lock_rows(lv_obj_t *tab)
+{
+    int at = 0;
+    for (int i = 0; i < (int)sizeof(AUTO_LOCK_CHOICES); i++) if (AUTO_LOCK_CHOICES[i] == session_lock().auto_mins) at = i;
+    s_auto_dd = lock_dropdown(tab, "Auto lock after", "Never\n1 min\n2 min\n5 min\n10 min\n15 min\n30 min", at, 100, auto_lock_cb);
+    lock_dropdown(tab, "Unlock with", "Button\nTap\nBoth", session_lock().with, 100, unlock_with_cb);
+    lock_dropdown(tab, "Unlock to", "Where I left off\nTitle page", session_lock().to_title ? 1 : 0, 170, unlock_to_cb);
+    int sel = 2;
+    for (int i = 0; i < (int)sizeof(LOCK_CHOICES); i++) if (LOCK_CHOICES[i] == lock_sleep_mins(session_lock())) sel = i;
+    lock_dropdown(tab, "Sleep after lock", "15 min\n30 min\n45 min\n1 hour\n2 hours\nNever", sel, 100, lock_time_cb);
+}
+
 static void about_cb(lv_event_t *) { ui_sound_click(); ui_about_open(); }
 
 static void build_settings_tab(lv_obj_t *tab)
@@ -853,6 +1023,9 @@ static void build_settings_tab(lv_obj_t *tab)
     slider_row(tab, "Volume", st.volume, 0, volume_cb);
     tab = section(page, "SCREEN");
     slider_row(tab, "Brightness", st.brightness, 5, bright_cb);
+    build_dim_rows(tab);
+    tab = section(page, "LOCK AND SLEEP");
+    build_lock_rows(tab);
     tab = section(page, "UNDO");
     lv_obj_t *ur = row(tab, 48);
     theme::label(ur, "Undo button shows for", &lv_font_montserrat_16, theme::text());

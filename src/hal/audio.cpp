@@ -29,12 +29,8 @@ static QueueHandle_t     s_queue = nullptr;
 static volatile int      s_volume = 70;
 static volatile uint8_t  s_style = 0;   // theme: picks the voice and tunes of UI sounds
 
-static bool codec_init()
+static bool codec_setup()
 {
-    if (bsp_i2c_init() != ESP_OK) return false;
-    s_codec = es8311_create(bsp_i2c_get_bus(), ES8311_I2C_ADDR);
-    if (!s_codec) { ESP_LOGE(TAG, "ES8311 not found on I2C"); return false; }
-
     const es8311_clock_config_t clk = {
         .mclk_inverted = false,
         .sclk_inverted = false,
@@ -46,6 +42,14 @@ static bool codec_init()
     es8311_sample_frequency_config(s_codec, SAMPLE_RATE * MCLK_MULT, SAMPLE_RATE);
     es8311_voice_volume_set(s_codec, s_volume, nullptr);
     return true;
+}
+
+static bool codec_init()
+{
+    if (bsp_i2c_init() != ESP_OK) return false;
+    s_codec = es8311_create(bsp_i2c_get_bus(), ES8311_I2C_ADDR);
+    if (!s_codec) { ESP_LOGE(TAG, "ES8311 not found on I2C"); return false; }
+    return codec_setup();
 }
 
 static bool i2s_init()
@@ -314,6 +318,19 @@ void audio_set_volume(int percent)
 }
 
 int audio_get_volume() { return s_volume; }
+
+void audio_sleep(bool on)
+{
+    if (!s_queue) return;                    // audio_init() failed
+    if (on) {
+        xQueueReset(s_queue);
+        digitalWrite(PIN_AMP_EN, HIGH);      // first, so nothing pops
+        es8311_standby(s_codec);
+    } else {
+        codec_setup();
+        digitalWrite(PIN_AMP_EN, LOW);
+    }
+}
 
 void audio_tone(uint16_t freq_hz, uint16_t ms)
 {

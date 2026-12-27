@@ -53,6 +53,7 @@ static esp_err_t panel_st77922_mirror(esp_lcd_panel_t *panel, bool mirror_x, boo
 static esp_err_t panel_st77922_swap_xy(esp_lcd_panel_t *panel, bool swap_axes);
 static esp_err_t panel_st77922_set_gap(esp_lcd_panel_t *panel, int x_gap, int y_gap);
 static esp_err_t panel_st77922_disp_on_off(esp_lcd_panel_t *panel, bool off);
+static esp_err_t panel_st77922_disp_sleep(esp_lcd_panel_t *panel, bool sleep);
 
 static esp_err_t touch_st77922_read_data(esp_lcd_touch_handle_t tp);
 static bool touch_st77922_get_xy(esp_lcd_touch_handle_t tp, uint16_t *x, uint16_t *y, uint16_t *strength, uint8_t *point_num, uint8_t max_point_num);
@@ -145,6 +146,7 @@ esp_err_t esp_lcd_new_panel_st77922(const esp_lcd_panel_io_handle_t io, const es
     st77922->base.mirror = panel_st77922_mirror;
     st77922->base.swap_xy = panel_st77922_swap_xy;
     st77922->base.disp_on_off  = panel_st77922_disp_on_off;
+    st77922->base.disp_sleep = panel_st77922_disp_sleep;
     *ret_panel = &(st77922->base);
     ESP_LOGD(TAG, "new st77922 panel @%p", st77922);
     ESP_LOGI(TAG, "LCD panel create success, version: %d.%d.%d", ESP_LCD_ST77922_VER_MAJOR, ESP_LCD_ST77922_VER_MINOR,
@@ -434,6 +436,15 @@ static esp_err_t panel_st77922_disp_on_off(esp_lcd_panel_t *panel, bool off)
         command = LCD_CMD_DISPOFF;
     }
     ESP_RETURN_ON_ERROR(tx_param(st77922, io, command, NULL, 0), TAG, "send command failed");
+    return ESP_OK;
+}
+
+/* Both ways need 120 ms before the other one may follow */
+static esp_err_t panel_st77922_disp_sleep(esp_lcd_panel_t *panel, bool sleep)
+{
+    st77922_panel_t *st77922 = __containerof(panel, st77922_panel_t, base);
+    ESP_RETURN_ON_ERROR(tx_param(st77922, st77922->io, sleep ? LCD_CMD_SLPIN : LCD_CMD_SLPOUT, NULL, 0), TAG, "send command failed");
+    vTaskDelay(pdMS_TO_TICKS(120));
     return ESP_OK;
 }
 

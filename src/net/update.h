@@ -26,6 +26,7 @@ void         update_start();       // download and install the version found
 void         update_cancel();      // stops a download
 void         update_leave();       // the update pages were closed: stops everything, forgets what was found
 UpdateStatus update_status();
+bool         update_busy();        // checking, installing or sharing: the board must stay awake
 const char  *update_version();     // the version found, "01.28.00"
 const char  *update_notes();       // what's new, one line per change
 uint32_t     update_size();        // bytes

@@ -48,6 +48,7 @@ static void box_show(int level, int pct)
 {
     box_close();
     session_save_now();        // the message promises it
+    ui_dim_wake();
     s_box_level = level;
     s_box_secs = 0;
     const lv_color_t col = level == 0 ? amber() : red();

@@ -71,6 +71,15 @@ void ui_battery_badge();               // puts the badge back after a rebuild
 int  ui_battery_percent();             // steady 0..100
 lv_color_t ui_battery_color(int pct);  // red to yellow to green, a step per 10%
 
+// Auto dim (auto_dim.cpp)
+void ui_dim_init();
+void ui_dim_wake();                    // full light again, for something worth seeing
+
+// The added power button: lock, unlock, sleep (power_button.cpp)
+void ui_power_init();
+void ui_power_test(void (*pressed)());   // a press only calls this, no locking; nullptr = normal again
+bool ui_locked();                      // screen and touch off, or asleep
+
 const char *ui_link_status_text();     // "Hosting table 47", "Not linked", ...
 bool ui_menu_is_open();
 void ui_menu_open_game();              // Settings > Game

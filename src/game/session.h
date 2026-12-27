@@ -40,6 +40,37 @@ enum : uint8_t { LINK_ROLE_NONE = 0, LINK_ROLE_HOST = 1, LINK_ROLE_CLIENT = 2 };
 constexpr int UNDO_SECS_DEFAULT = 5;
 inline int undo_secs(const Settings &s) { return s.undo_secs ? s.undo_secs : UNDO_SECS_DEFAULT; }
 
+// Auto dim, saved apart from Settings so older versions still read those.
+struct DimSettings {
+    uint8_t on;       // 0 = off (default)
+    uint8_t after5;   // seconds without a touch, in steps of 5; 0 = default (30 s)
+};
+constexpr int DIM_SECS_DEFAULT = 30;
+inline int dim_secs(const DimSettings &d) { return d.after5 ? d.after5 * 5 : DIM_SECS_DEFAULT; }
+const DimSettings &session_dim();
+void session_set_dim(bool on, int secs);
+
+// The added power button (ui/power_button.cpp), also saved apart from Settings.
+struct LockSettings {
+    uint8_t to_title;   // unlocking shows: 0 = what was on the screen (default), 1 = the title page
+    uint8_t after15;    // minutes locked before it goes to sleep, in steps of 15; 0 = default (45), LOCK_NEVER
+    uint8_t auto_mins;  // locks by itself after this many minutes without a touch; 0 = never (default)
+    uint8_t seen : 1;   // the button was pressed once, so this board has one
+    uint8_t with : 2;   // what unlocks, an UnlockWith
+};
+enum class UnlockWith : uint8_t { Button, Tap, Both };   // Button = default. Waking from sleep is always the button
+inline bool unlock_tap(const LockSettings &l) { return l.with != (uint8_t)UnlockWith::Button; }
+inline bool unlock_button(const LockSettings &l) { return l.with != (uint8_t)UnlockWith::Tap; }
+constexpr uint8_t LOCK_NEVER = 255;
+constexpr int LOCK_MINS_DEFAULT = 45;
+inline int auto_lock_secs(const LockSettings &l) { return l.seen || unlock_tap(l) ? l.auto_mins * 60 : 0; }   // 0 = never, also when nothing could unlock it
+inline int lock_sleep_mins(const LockSettings &l) { return l.after15 == LOCK_NEVER ? 0 : l.after15 ? l.after15 * 15 : LOCK_MINS_DEFAULT; }   // 0 = never
+const LockSettings &session_lock();
+void session_set_lock(bool to_title, int sleep_mins);   // 0 = never
+void session_set_auto_lock(int mins);    // 0 = never
+void session_set_unlock_with(UnlockWith w);
+void session_button_seen();
+
 // Players this board shows in its view, in seat order (Single: 1, Duo: 2, ...). Returns the count.
 // players: as if the game had that many (0 = as many as it has).
 int  session_view_players(uint8_t *out, int players = 0);

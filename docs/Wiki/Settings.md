@@ -28,12 +28,39 @@ Starting life and commander damage only count from the next new game.
 - **Return to Title**: opens the [title page](Playing-a-Game#title-page). The game is kept.
 - **Sound**: button sounds and volume.
 - **Brightness**: a darker screen makes the battery last longer.
+- **Auto dim**: lowers the light after 15 seconds to 5 minutes without a touch. The first tap
+  only brings the light back. Off by default.
+- **Lock and sleep**: see [below](#lock-and-sleep).
 - **Undo button shows for**: 3 to 30 seconds.
 - **Battery**: the level. The board warns at 15% and again at 5%.
 - **Theme**: nineteen looks, each with its own colors, numbers and sounds (see below).
 - **About**: the version, license and credit.
 
 ![All nineteen themes](images/themes.png)
+
+### Lock and sleep
+
+![The Lock and sleep settings](images/lock-and-sleep.png)
+
+These work with the optional [power button](Getting-Started#power-button-optional). Without
+one, you can still use auto lock by setting **Unlock with** to **Tap**.
+
+| | Lock | Sleep |
+|---|---|---|
+| Start it | Press the button | Hold the button for 3 seconds, then tap **Sleep** |
+| End it | Press the button, or tap the screen if **Unlock with** allows it | Hold the button for 3 seconds |
+| What it does | Turns the screen off. The board stays on and [linked](Linking-Boards) | Uses the least battery. The game is kept, but the board leaves a linked game and Wi-Fi until it wakes |
+
+| Setting | What it does |
+|---|---|
+| Auto lock after | Locks after 1 to 30 minutes without a touch. **Never** by default |
+| Unlock with | **Button** (default), **Tap** or **Both**. With Tap or Both, touch stays on while locked, which uses a little more battery |
+| Unlock to | Where you left off, or the [title page](Playing-a-Game#title-page) |
+| Sleep after lock | Goes to sleep after 15 minutes to 2 hours locked, or never. 45 minutes by default. It waits while boards are linked or an update runs |
+
+With **Unlock with** set to **Button**, the board asks you to press the button once before it
+sets an auto lock time, so you cannot lock yourself out. If auto dim is on, the screen dims
+at least 10 seconds before it locks.
 
 ## Sync
 

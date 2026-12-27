@@ -31,6 +31,7 @@ minutes. After that it only compiles what changed.
 | Click, hold, drag | Touch |
 | Save a file in `src` | The window rebuilds and restarts by itself |
 | F5 | Rebuild and restart now |
+| P | The added power button: press to lock and unlock, hold 3 seconds for sleep |
 | F6 | Next battery level: 75%, 9%, 4%, plugged into a computer |
 | F12 | Save a picture of the screen (the text window shows where) |
 

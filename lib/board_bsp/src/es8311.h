@@ -123,6 +123,11 @@ esp_err_t es8311_init(es8311_handle_t dev, const es8311_clock_config_t *const cl
 esp_err_t es8311_voice_volume_set(es8311_handle_t dev, int volume, int *volume_set);
 
 /**
+ * @brief Lowest power, no sound. es8311_init() and the settings after it start it again.
+ */
+esp_err_t es8311_standby(es8311_handle_t dev);
+
+/**
  * @brief Get output volume
  *
  * @param dev ES8311 handle

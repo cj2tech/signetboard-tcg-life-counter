@@ -29,6 +29,7 @@ The first start downloads about 110 MB and takes a few minutes.
 | Key | What it does |
 |---|---|
 | F5 | Rebuild and restart |
+| P | The [power button](Settings#lock-and-sleep): press to lock and unlock, hold 3 seconds for sleep |
 | F6 | Next battery level |
 | F12 | Save a picture of the screen |
 

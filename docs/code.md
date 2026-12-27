@@ -8,7 +8,7 @@ platformio.ini        board, flash and PSRAM settings
 include/lv_conf.h     LVGL settings
 lib/board_bsp/        display, touch and audio drivers (adapted)
 src/main.cpp          start-up
-src/hal/              screen, sound, battery and pins
+src/hal/              screen, sound, battery, power button, sleep and pins
 src/game/game.*       game rules, history and undo (no Arduino code)
 src/game/session.*    the running game and settings
 src/game/storage*     saving to flash
@@ -38,6 +38,8 @@ tools/make_update.py  makes the file boards read to find an update
   because LVGL's own rotation is too slow here.
 - Use `touch_guard()` and `touch_slider()` on new controls so scrolling does not
   press them.
+- Light sleep (`power.cpp`) stops LVGL's clock first. Do not draw while the panel is asleep:
+  it sends no frame signal, and drawing waits for one.
 - The game is saved about 1.5 seconds after the last change.
 - An update goes to the other half of the flash. The board starts it only if its
   checksum is right, and goes back to the old version if the new one crashes in its

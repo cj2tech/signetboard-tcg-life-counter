@@ -103,6 +103,12 @@ lv_disp_t *bsp_display_start_with_config(const bsp_display_cfg_t *cfg);
  */
 lv_indev_t *bsp_display_start_touch(const bsp_display_cfg_t *cfg);
 
+/** Panel to sleep and back (about 0.12 s). Nothing may be drawn while it sleeps: it gives no frame signal. */
+void bsp_display_sleep(bool on);
+
+/** Off: the touch controller is held in reset. It needs about 0.1 s after switching on. */
+void bsp_touch_power(bool on);
+
 /**
  * @brief Get pointer to input device (touch, buttons, ...)
  *

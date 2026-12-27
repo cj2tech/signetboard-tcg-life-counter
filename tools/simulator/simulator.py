@@ -456,6 +456,8 @@ def show(library, seen, args):
                     battery = (battery + 1) % len(BATTERY)
                     sim.sim_battery(*BATTERY[battery])
                     tell('battery %s' % BATTERY_NAMES[battery])
+                elif key == sdl.SDLK_p:
+                    sim.sim_button(1)
                 elif key == sdl.SDLK_F12:
                     folder = os.path.join(data_folder(), 'pictures')
                     os.makedirs(folder, exist_ok=True)
@@ -463,6 +465,8 @@ def show(library, seen, args):
                     save_png(path, last)
                     print('Picture saved: %s' % path, flush=True)
                     tell('picture saved')
+            elif event.type == sdl.SDL_KEYUP and event.key.keysym.sym == sdl.SDLK_p:
+                sim.sim_button(0)
 
         sim.sim_run()
         radio.run(sim)
@@ -477,7 +481,8 @@ def show(library, seen, args):
         if new:
             last = ctypes.string_at(new, W * H * 2)
             sdl.SDL_UpdateTexture(picture, None, last, W * 2)
-        light = 80 + 175 * max(0, min(100, sim.sim_brightness())) // 100
+        light = max(0, min(100, sim.sim_brightness()))
+        light = 80 + 175 * light // 100 if light else 0
         sdl.SDL_SetTextureColorMod(picture, light, light, light)
         sdl.SDL_RenderClear(screen)
         sdl.SDL_RenderCopy(screen, picture, None, None)
@@ -558,7 +563,7 @@ def main():
             c.wait()
         return
 
-    print('Version %s. Click = touch. F5 = rebuild, F6 = battery level, F12 = picture. Close the window to stop.' % version(), flush=True)
+    print('Version %s. Click = touch. P = power button, F5 = rebuild, F6 = battery level, F12 = picture. Close the window to stop.' % version(), flush=True)
     if show(library, seen, args):          # a new process, because the old code can't be unloaded
         sys.stdout.flush()
         child = start(args.board, ['--zoom', '%.3f' % args.zoom, '--at', str(args.at[0]), str(args.at[1])])

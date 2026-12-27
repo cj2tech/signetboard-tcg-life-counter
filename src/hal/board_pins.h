@@ -25,6 +25,7 @@
 // Misc
 #define PIN_WS2812       40   // WS2812
 #define PIN_BOOT_BTN      0
+#define PIN_POWER_BTN    46   // added button to GND, on the expansion IO socket (pin 3; GND = pin 2). See hal/power.h
 
 // SD card (SDMMC 4-bit), unused for now
 #define PIN_SD_CLK        5

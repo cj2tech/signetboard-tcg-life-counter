@@ -6,6 +6,7 @@
 | Cable | USB-C, able to carry data |
 | Battery (optional) | 3.7 V Li-Po, for example 4000 mAh from [MakerHawk](https://link.amazon/B03Y4XyPb) or [MakerNova](https://link.amazon/B0alv6lrw) |
 | Speaker (optional) | Plugs into the board's speaker connector |
+| Power button (optional) | [6x6 mm momentary push button](https://link.amazon/B0awVHkUT) and a 4-pin 1.25 mm plug with wires. See [Power button](#power-button-optional) |
 
 > **Check the battery plug first.** The plug has to fit, and + and - have to match the
 > board. Batteries with the same plug can be wired the other way around, which can damage
@@ -101,5 +102,27 @@ starting life, what to show and who sits where. The board then picks who goes fi
 
 **Start 20 Life** is quicker for two players, and **Start 40 Life** for a Commander game with
 four.
+
+## Power button (optional)
+
+A button [locks the screen and puts the board to sleep](Settings#lock-and-sleep). Everything
+else works without one. Use a momentary button, one that springs back.
+
+Turn the board off and unplug USB and the battery. Then connect the button to the
+**expansion IO** socket:
+
+| Pin | Signal | Connect to |
+|---|---|---|
+| 1 | 3.3 V | Nothing |
+| 2 | GND | One leg of the button |
+| 3 | IO46 | The other leg |
+| 4 | IO45 | Nothing |
+
+> **Check the socket and the pin numbers first.** Other sockets on the board look the same,
+> and wire colors differ between plugs. A wrong connection can damage the board or keep it
+> from starting.
+
+To test it, choose a time under **Settings > Device > Auto lock after**. Press the button
+when the board asks for it, and the check turns green.
 
 Next: [[Playing a Game]].

@@ -16,6 +16,7 @@
 #include "driver/i2s_std.h"
 #include "es8311.h"
 #include "game/storage.h"
+#include "hal/power.h"
 #include "hal/screen.h"
 #include "net/link.h"
 #include "net/update.h"
@@ -110,6 +111,7 @@ static int        s_brightness = 100;
 struct Touch { int x, y; bool down; };
 static std::deque<Touch> s_touches;        // so a quick click is never missed
 static Touch      s_touch = {0, 0, false};
+static bool       s_touch_on = true;       // power_touch()
 
 static void flush(lv_disp_drv_t *drv, const lv_area_t *a, lv_color_t *c)
 {
@@ -125,7 +127,7 @@ static void read_touch(lv_indev_drv_t *, lv_indev_data_t *d)
     if (!s_touches.empty()) { s_touch = s_touches.front(); s_touches.pop_front(); }
     d->point.x = (lv_coord_t)s_touch.x;
     d->point.y = (lv_coord_t)s_touch.y;
-    d->state = s_touch.down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    d->state = s_touch.down && s_touch_on ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     d->continue_reading = !s_touches.empty();
 }
 
@@ -156,6 +158,20 @@ void screen_touch_init() {}   // screen_init has done it
 bool screen_lock(uint32_t) { s_lvgl.lock(); return true; }
 void screen_unlock() { s_lvgl.unlock(); }
 void screen_set_brightness(int percent) { s_brightness = percent; }
+
+// ---------------------------------------------------------------- power button. Asleep, the window just stays black
+
+static bool s_button = false;
+static int  s_button_was = 0;              // so a quick press is never missed
+
+void power_button_init() {}
+bool power_button_down()
+{
+    if (s_button_was) { s_button_was--; return true; }
+    return s_button;
+}
+void power_touch(bool on) { s_touch_on = on; }
+bool power_sleep() { return s_button || s_button_was; }
 
 // ---------------------------------------------------------------- speaker
 
@@ -388,6 +404,7 @@ EXPORT int  sim_sound(int16_t *to, int max)
     if (n) s_played.notify_all();
     return n;
 }
+EXPORT void sim_button(int down) { s_button = down != 0; if (down) s_button_was = 2; }
 EXPORT void sim_battery(int mv, int usb) { s_battery_mv = mv; s_usb = usb; }
 EXPORT int  sim_restart(void) { return s_restart; }
 EXPORT int  sim_radio_out(uint8_t *to, int max)

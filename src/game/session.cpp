@@ -12,7 +12,9 @@ static constexpr uint32_t SAVE_DELAY_MS = 1500;
 static Game     s_game;
 static Settings s_set;
 static uint8_t  s_seating[MAX_PLAYERS + 1];   // per number of tiles
-static bool     s_dirty_game = false, s_dirty_set = false, s_dirty_seats = false;
+static DimSettings s_dim;
+static LockSettings s_lock;
+static bool     s_dirty_game = false, s_dirty_set = false, s_dirty_seats = false, s_dirty_dim = false, s_dirty_lock = false;
 static uint32_t s_last_change = 0;
 
 static void default_settings()
@@ -56,6 +58,8 @@ void session_init()
     if (!set_ok || s_set.magic != SETTINGS_MAGIC) default_settings();
 
     if (!storage_load("seats", s_seating, sizeof(s_seating))) memset(s_seating, 0, sizeof(s_seating));
+    if (!storage_load("dim", &s_dim, sizeof(s_dim))) s_dim = {};
+    if (!storage_load("lock", &s_lock, sizeof(s_lock))) s_lock = {};
 
     bool ok = storage_load("state", &s_game.raw_state(), sizeof(State)) &&
               storage_load("hist", &s_game.raw_history(), sizeof(History)) && s_game.valid();
@@ -109,6 +113,48 @@ void session_set_seating(int tiles, int layout)
     if (tiles < 0 || tiles > MAX_PLAYERS || s_seating[tiles] == layout) return;
     s_seating[tiles] = (uint8_t)layout;
     s_dirty_seats = true;
+    s_last_change = storage_millis();
+}
+
+const DimSettings &session_dim() { return s_dim; }
+
+void session_set_dim(bool on, int secs)
+{
+    s_dim.on = on;
+    s_dim.after5 = (uint8_t)(secs / 5);
+    s_dirty_dim = true;
+    s_last_change = storage_millis();
+}
+
+const LockSettings &session_lock() { return s_lock; }
+
+void session_set_lock(bool to_title, int sleep_mins)
+{
+    s_lock.to_title = to_title;
+    s_lock.after15 = sleep_mins ? (uint8_t)(sleep_mins / 15) : LOCK_NEVER;
+    s_dirty_lock = true;
+    s_last_change = storage_millis();
+}
+
+void session_set_auto_lock(int mins)
+{
+    s_lock.auto_mins = (uint8_t)mins;
+    s_dirty_lock = true;
+    s_last_change = storage_millis();
+}
+
+void session_set_unlock_with(UnlockWith w)
+{
+    s_lock.with = (uint8_t)w;
+    s_dirty_lock = true;
+    s_last_change = storage_millis();
+}
+
+void session_button_seen()
+{
+    if (s_lock.seen) return;
+    s_lock.seen = 1;
+    s_dirty_lock = true;
     s_last_change = storage_millis();
 }
 
@@ -208,6 +254,14 @@ void session_save_now()
         storage_save("seats", s_seating, sizeof(s_seating));
         s_dirty_seats = false;
     }
+    if (s_dirty_dim) {
+        storage_save("dim", &s_dim, sizeof(s_dim));
+        s_dirty_dim = false;
+    }
+    if (s_dirty_lock) {
+        storage_save("lock", &s_lock, sizeof(s_lock));
+        s_dirty_lock = false;
+    }
 }
 
 // Leaves the table, erases the saved game and settings, and restarts: the
@@ -215,12 +269,12 @@ void session_save_now()
 void session_factory_reset()
 {
     link_stop();
-    s_dirty_game = s_dirty_set = s_dirty_seats = false;   // nothing may be saved again on the way out
+    s_dirty_game = s_dirty_set = s_dirty_seats = s_dirty_dim = s_dirty_lock = false;   // nothing may be saved again on the way out
     storage_erase();
     storage_restart();
 }
 
 void session_tick()
 {
-    if ((s_dirty_game || s_dirty_set || s_dirty_seats) && storage_millis() - s_last_change > SAVE_DELAY_MS) session_save_now();
+    if ((s_dirty_game || s_dirty_set || s_dirty_seats || s_dirty_dim || s_dirty_lock) && storage_millis() - s_last_change > SAVE_DELAY_MS) session_save_now();
 }

@@ -350,6 +350,21 @@ esp_err_t es8311_init(es8311_handle_t dev, const es8311_clock_config_t *const cl
     return ESP_OK;
 }
 
+/* The order Espressif's own driver uses (esp_codec_dev, es8311_suspend) */
+esp_err_t es8311_standby(es8311_handle_t dev)
+{
+    static const uint8_t steps[][2] = {
+        {ES8311_DAC_REG32, 0x00}, {ES8311_ADC_REG17, 0x00}, {ES8311_SYSTEM_REG0E, 0xFF}, {ES8311_SYSTEM_REG12, 0x02},
+        {ES8311_SYSTEM_REG14, 0x00}, {ES8311_SYSTEM_REG0D, 0xFA}, {ES8311_ADC_REG15, 0x00}, {ES8311_CLK_MANAGER_REG02, 0x10},
+        {ES8311_RESET_REG00, 0x00}, {ES8311_RESET_REG00, 0x1F}, {ES8311_CLK_MANAGER_REG01, 0x30}, {ES8311_CLK_MANAGER_REG01, 0x00},
+        {ES8311_GP_REG45, 0x00}, {ES8311_SYSTEM_REG0D, 0xFC}, {ES8311_CLK_MANAGER_REG02, 0x00},
+    };
+    for (const auto &s : steps) {
+        ESP_RETURN_ON_ERROR(es8311_write_reg(dev, s[0], s[1]), TAG, "I2C read/write error");
+    }
+    return ESP_OK;
+}
+
 void es8311_delete(es8311_handle_t dev)
 {
     free(dev);

@@ -575,6 +575,31 @@ lv_indev_t *bsp_display_start_touch(const bsp_display_cfg_t *cfg)
     return disp_indev;
 }
 
+void bsp_display_sleep(bool on)
+{
+    if (on) {
+        esp_lcd_panel_disp_on_off(panel_handle, false);
+        esp_lcd_panel_disp_sleep(panel_handle, true);
+    } else {
+        esp_lcd_panel_disp_sleep(panel_handle, false);
+        esp_lcd_panel_disp_on_off(panel_handle, true);
+    }
+}
+
+void bsp_touch_power(bool on)
+{
+    if (!tp) {
+        return;                              /* not started (yet) */
+    }
+    if (!on) {
+        gpio_intr_disable(EXAMPLE_PIN_NUM_QSPI_TOUCH_INT);   /* no reads while it is off */
+    }
+    gpio_set_level(EXAMPLE_PIN_NUM_QSPI_TOUCH_RST, on);
+    if (on) {
+        gpio_intr_enable(EXAMPLE_PIN_NUM_QSPI_TOUCH_INT);
+    }
+}
+
 lv_indev_t *bsp_display_get_input_dev(void)
 {
     return disp_indev;

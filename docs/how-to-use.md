@@ -58,12 +58,20 @@ tap its **+** for +1, and hold for steps of 5.
 
 - **Game:** who goes first, reset life, new game, end game, view, change seating,
   starting life, number of players, turn tracker and rules.
-- **Device:** return to the title page, sound, brightness, undo time, battery, theme,
-  About and factory reset.
+- **Device:** return to the title page, sound, brightness, auto dim, lock and sleep, undo
+  time, battery, theme, About and factory reset.
 - **Sync:** link boards (see below).
 - **Wi-Fi:** off by default. The board remembers up to five networks. The game does
   not need it.
 - **Update:** the version, and installing a new one (see below).
+
+### Lock and sleep
+
+With the optional power button, press it to turn the screen off or on. Hold it for 3 seconds
+to put the board to sleep, and hold it again to wake it. The game is kept.
+
+**Auto lock after** locks by itself, and **Unlock with** chooses the button, a tap or both.
+Without a button, choose **Tap**.
 
 ### Views
 

@@ -301,6 +301,8 @@ void update_tick()
 
 static bool installing() { return s_status == UpdateStatus::Connecting || s_status == UpdateStatus::Downloading || s_status == UpdateStatus::Restarting; }
 
+bool update_busy() { return s_radio || s_want != Want::None || installing(); }
+
 void update_check()
 {
     if (s_want != Want::None || installing()) return;

@@ -159,6 +159,12 @@ bool lvgl_port_lock(uint32_t timeout_ms);
  */
 void lvgl_port_unlock(void);
 
+/**
+ * @brief Stop and restart LVGL's timers and clock (LVGL task only)
+ */
+esp_err_t lvgl_port_stop(void);
+esp_err_t lvgl_port_resume(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -31,6 +31,7 @@ to eight boards into one game.
 - **19 themes**, each with its own colors, numbers and sounds
 - **Updates** from GitHub over Wi-Fi, or straight from another board
 - **Battery level** with low-battery warnings
+- **Auto dim, auto lock and sleep** to save the battery, with an optional power button
 - Games and settings are saved and survive a restart
 
 ![Dice, floating mana, calculator, dungeons, history and linked boards](docs/images/features.png)
@@ -51,6 +52,7 @@ and use it, with pictures. [How to use it](docs/how-to-use.md) is a short versio
 | Sound (optional) | Speaker on the board's connector |
 | Power | USB-C, or a 3.7 V Li-Po battery on the board's connector |
 | Battery (optional) | 4000 mAh: [MakerHawk](https://link.amazon/B03Y4XyPb) or [MakerNova](https://link.amazon/B0alv6lrw) |
+| Power button (optional) | [6x6 mm momentary push button](https://link.amazon/B0awVHkUT) on the expansion socket ([wiring](https://github.com/cj2tech/signetboard-tcg-life-counter/wiki/Getting-Started#power-button-optional)) |
 
 Before plugging in a battery, check that the plug fits and that + and - match the
 board. Batteries with the same plug can be wired the other way around, which can
@@ -144,6 +146,7 @@ The first start downloads about 110 MB and takes a few minutes.
 | Key | What it does |
 |---|---|
 | F5 | Rebuild and restart |
+| P | The power button: press to lock and unlock, hold 3 seconds for sleep |
 | F6 | Next battery level |
 | F12 | Save a picture of the screen |
 

@@ -107,12 +107,13 @@ static lv_timer_t *s_timer;
 
 // ---------------------------------------------------------------- sound
 
-void ui_sound_up()    { if (session_settings().sound) audio_up(); }
-void ui_sound_down()  { if (session_settings().sound) audio_down(); }
-void ui_sound_click() { if (session_settings().sound) audio_click(); }
-void ui_sound_monarch() { if (session_settings().sound) audio_fanfare(); }   // someone became the monarch
-void ui_sound_out() { if (session_settings().sound) audio_out(); }   // someone is out of the game
-void ui_sound_initiative() { if (session_settings().sound) audio_treasure(); }   // someone took the initiative
+static bool sound_on() { return session_settings().sound && !ui_locked(); }
+void ui_sound_up()    { if (sound_on()) audio_up(); }
+void ui_sound_down()  { if (sound_on()) audio_down(); }
+void ui_sound_click() { if (sound_on()) audio_click(); }
+void ui_sound_monarch() { if (sound_on()) audio_fanfare(); }   // someone became the monarch
+void ui_sound_out() { if (sound_on()) audio_out(); }   // someone is out of the game
+void ui_sound_initiative() { if (sound_on()) audio_treasure(); }   // someone took the initiative
 
 // ---------------------------------------------------------------- players who are out
 
@@ -1826,7 +1827,9 @@ static void tick_cb(lv_timer_t *)
     // Turn timer: restart on every new turn, redraw the label once a second
     const Game &g = session_game();
     int seen = g.turn() * MAX_PLAYERS + g.turn_player();
-    if (seen != s_turn_seen) { s_turn_seen = seen; s_turn_tick = now; s_alert_until = now; }
+    if (seen != s_turn_seen) { s_turn_seen = seen; s_turn_tick = now; s_alert_until = now;
+        if (turns_on() && g.turn_player() >= 0 && on_screen(g.turn_player())) ui_dim_wake();   // passed from a linked board
+    }
     static uint32_t last_sec;
     uint32_t sec = (now - s_turn_tick) / 1000;
     if (timer_on() && sec != last_sec) {
@@ -1835,7 +1838,8 @@ static void tick_cb(lv_timer_t *)
         bool alert = alert_on() && g.turn_player() >= 0 && sec > 0 && sec % (uint32_t)(turn_alert_mins(session_settings()) * 60) == 0;
         if (alert) {
             s_alert_until = now + ALERT_FLASH_MS;
-            audio_alert();   // the theme's alert
+            if (!ui_locked()) audio_alert();   // the theme's alert
+            ui_dim_wake();
         }
         bool flash = (int32_t)(s_alert_until - now) > 0;
         for (int i = 0; i < s_tile_count; i++) {
@@ -2093,6 +2097,7 @@ void ui_pick_first_player()
 
 void ui_pick_from_link()
 {
+    ui_dim_wake();
     ui_title_close();
     bool host = link_status() == LinkStatus::Hosting;
     // Already picking: the board that asked gets to see that one.
@@ -2166,4 +2171,6 @@ void ui_init()
     ui_title_open();   // always first after switching on; needs to know if this board is linked
     ui_wifi_init();
     ui_battery_init();
+    ui_dim_init();
+    ui_power_init();
 }

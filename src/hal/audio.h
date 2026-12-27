@@ -7,6 +7,7 @@
 bool audio_init();
 void audio_set_volume(int percent);   // 0..100, also saved for later sounds
 int  audio_get_volume();
+void audio_sleep(bool on);            // sound chip and amplifier off, while the board sleeps
 
 void audio_tone(uint16_t freq_hz, uint16_t ms);  // freq 0 = rest
 // UI sounds follow the theme (voice + tunes): call audio_set_style(theme)
