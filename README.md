@@ -52,7 +52,7 @@ and use it, with pictures. [How to use it](docs/how-to-use.md) is a short versio
 | Sound (optional) | Speaker on the board's connector |
 | Power | USB-C, or a 3.7 V Li-Po battery on the board's connector |
 | Battery (optional) | 4000 mAh: [MakerHawk](https://link.amazon/B03Y4XyPb) or [MakerNova](https://link.amazon/B0alv6lrw) |
-| Power button (optional) | [6x6 mm momentary push button](https://link.amazon/B0awVHkUT) on the expansion socket ([wiring](https://github.com/cj2tech/signetboard-tcg-life-counter/wiki/Getting-Started#power-button-optional)) |
+| Power button (optional) | Locks the screen and puts the board to sleep, so a charge can last weeks between games instead of about 20 hours. [6x6 mm momentary push button](https://link.amazon/B0awVHkUT) on the expansion socket ([wiring](https://github.com/cj2tech/signetboard-tcg-life-counter/wiki/Getting-Started#power-button-optional)) |
 
 Before plugging in a battery, check that the plug fits and that + and - match the
 board. Batteries with the same plug can be wired the other way around, which can

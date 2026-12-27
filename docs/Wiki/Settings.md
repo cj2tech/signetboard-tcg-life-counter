@@ -62,6 +62,20 @@ With **Unlock with** set to **Button**, the board asks you to press the button o
 sets an auto lock time, so you cannot lock yourself out. If auto dim is on, the screen dims
 at least 10 seconds before it locks.
 
+#### How much battery it saves
+
+The backlight uses more than half of the board's power, so locking saves the most during a
+game. Sleep is for between games.
+
+| | Power use | A full 4000 mAh battery lasts about |
+|---|---|---|
+| Screen on, full brightness | 200 mA | 20 hours |
+| Locked | 80 mA | 2 days |
+| Asleep | A few mA or less | Weeks |
+
+These are estimates from the maker's figures, not measurements. Sound, Wi-Fi and linked
+boards use more.
+
 ## Sync
 
 Links boards into one game. See [[Linking Boards]].
