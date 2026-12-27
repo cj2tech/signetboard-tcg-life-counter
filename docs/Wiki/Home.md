@@ -19,6 +19,7 @@ the [[Simulator]].
 | [[Simulator]] | The life counter in a window on Windows or Linux |
 | [[Troubleshooting]] | Fixes for common problems |
 | [[For Developers]] | Changing the code and sharing your version |
+| [[3D Models]] | A case you can print for the board |
 
 SignetBoard is a working prototype and still changing. See the
 [releases page](https://github.com/cj2tech/signetboard-tcg-life-counter/releases) for what is
