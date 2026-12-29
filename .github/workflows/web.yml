@@ -1,42 +1,72 @@
-name: Deploy SignetBoard Web Installer
-
+# Publishes the web installer (web/) to GitHub Pages, with the newest release
+# in it. It starts by itself after a release or when the page changes on main,
+# or by hand: Actions > Web installer > Run workflow.
+name: Web installer
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "web/**"
-      - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
-
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: [web/**, tools/make_installer.py, .github/workflows/web.yml]
 permissions:
   contents: read
   pages: write
   id-token: write
-
-concurrency:
-  group: github-pages
-  cancel-in-progress: true
-
+concurrency: github-pages
 jobs:
-  deploy:
+  web:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload website
-        uses: actions/upload-pages-artifact@v4
+      - uses: actions/checkout@v4
+      - name: Get the newest release
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          gh release download "$tag" --pattern firmware.bin --pattern update.txt --dir files
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # The three small files that start the firmware are not in the release.
+      # They are built once per version and then kept.
+      - id: boot
+        uses: actions/cache@v4
         with:
-          path: ./web
-
-      - name: Deploy to GitHub Pages
-        id: deployment
+          path: boot
+          key: boot-${{ env.TAG }}
+      - if: steps.boot.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          path: release
+      - if: steps.boot.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the start files
+        if: steps.boot.outputs.cache-hit != 'true'
+        run: |
+          pip install platformio
+          pio run -e esp32s3 -d release
+          mkdir -p boot
+          cp release/.pio/build/esp32s3/bootloader.bin release/.pio/build/esp32s3/partitions.bin boot/
+          cp ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin boot/
+      - name: Put the page together
+        run: |
+          cp boot/*.bin files/
+          python3 tools/make_installer.py files web
+          npm pack --silent esp-web-tools@10.5.2
+          tar xzf esp-web-tools-10.5.2.tgz
+          cp -r package/dist/web web/esp-web-tools
+          cp package/LICENSE web/esp-web-tools/
+          cp docs/images/logo.svg web/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web
+      - id: deploy
         uses: actions/deploy-pages@v4

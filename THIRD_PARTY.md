@@ -10,6 +10,7 @@ Each keeps its own license.
 | Display, touch and audio drivers by Espressif Systems, as shipped by the board maker | `lib/board_bsp/` | [Apache 2.0](licenses/Apache-2.0.txt); `esp_bsp.c` is CC0 1.0 |
 | [LVGL](https://lvgl.io) 8.3 | downloaded when building; settings in `include/lv_conf.h` | [MIT](licenses/LVGL-MIT.txt) |
 | [Arduino core for ESP32](https://github.com/espressif/arduino-esp32) | downloaded when building | LGPL 2.1 or later |
+| [ESP Web Tools](https://github.com/esphome/esp-web-tools) | added to the web installer when it is published | [Apache 2.0](licenses/Apache-2.0.txt) |
 
 `es8311.cpp`, `esp_bsp.c` and `lv_port.c` were changed for this project: the
 audio driver uses the newer I2C driver, and screen updates were made faster.
@@ -22,7 +23,7 @@ which also lists their copyright holders.
 
 | Font | Used for |
 |---|---|
-| Montserrat | Menus and text, Modern numbers |
+| Montserrat | Menus and text, Modern numbers, the web installer (`web/montserrat.woff2`) |
 | Righteous | Retro numbers |
 | Press Start 2P | Arcade numbers |
 | Orbitron | Neon Wave numbers |

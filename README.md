@@ -1,6 +1,7 @@
 <p align="center">
   <a href="#features">Features</a> •
   <a href="#hardware">Hardware</a> •
+  <a href="#install">Install</a> •
   <a href="#requirements">Requirements</a> •
   <a href="#build-and-upload">Build and Upload</a> •
   <a href="#running-the-simulator">Simulator</a> •
@@ -59,6 +60,14 @@ board. Batteries with the same plug can be wired the other way around, which can
 damage the board.
 
 Other boards need changes to `lib/board_bsp/` and `src/hal/`.
+
+## Install
+
+Connect the board by USB-C and open the **[web installer](https://cj2tech.github.io/signetboard-tcg-life-counter/)** in Chrome, Edge or
+Firefox (151 or newer) on a computer. It puts the newest release on the board, with
+nothing else to install.
+
+To change the code or build it yourself, use the steps below.
 
 ## Requirements
 

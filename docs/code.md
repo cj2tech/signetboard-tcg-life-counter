@@ -19,6 +19,7 @@ src/ui/               screens, menus, themes and tools
 src/ui/fonts/         generated fonts, icons and pictures
 src/version.h         the version, credit and repository address
 tools/make_update.py  makes the file boards read to find an update
+tools/make_installer.py  puts a release into the web installer (`web/`, published by `.github/workflows/web.yml`)
 ```
 
 ## Good to know

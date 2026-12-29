@@ -12,10 +12,21 @@
 > board. Batteries with the same plug can be wired the other way around, which can damage
 > the board.
 
+## Install from the browser
+
+The quickest way, with nothing to download:
+
+1. Connect the board to a computer by USB-C.
+2. Open the **[web installer](https://cj2tech.github.io/signetboard-tcg-life-counter/)** in Chrome, Edge or Firefox (151 or newer).
+3. Press **Connect** and pick the board, then choose **Install SignetBoard**.
+
+Leave **Erase device** unticked to keep the games and settings on the board. After this, the
+board can [update itself](Updating). Go on with [First start](#first-start), or build the
+firmware yourself with the steps below.
+
 ## Requirements
 
-You need this once, to build the firmware and put it on the board. After that, the board can
-[update itself](Updating).
+You need this only to build the firmware yourself.
 
 **Windows**
 

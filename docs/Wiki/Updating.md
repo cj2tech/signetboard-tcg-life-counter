@@ -32,7 +32,8 @@ when it is done.
 
 ## Over USB
 
-You can always upload from a computer, as in [[Getting Started]].
+You can always install from a computer, with the [web installer](https://cj2tech.github.io/signetboard-tcg-life-counter/) or as in
+[[Getting Started]].
 
 ## What changed
 

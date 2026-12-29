@@ -5,6 +5,12 @@
 1. Try another USB-C cable. Some only charge.
 2. Hold **BOOT**, tap **RESET**, release **BOOT**, and upload again.
 
+**The web installer does not work**
+
+- It needs Chrome, Edge or Firefox (151 or newer) on a computer.
+- If the board is not in the list, use the steps above, then press **Connect** again.
+- If it can't open the port, close VS Code and other programs that use the board.
+
 **The computer does not recognize `pio`**
 
 Use the **Upload** button in VS Code, or the full path. Run it in the project folder:
