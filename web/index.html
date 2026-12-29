@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10131b">
+  <title>SignetBoard Firmware Installer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:dark;--bg:#0c0f16;--panel:#151a25;--panel2:#1c2331;--line:#2a3445;--muted:#9aa7ba;--text:#f3f6fb;--accent:#91e0bd;--accent2:#b4f0d4;--warn:#f2c879;--bad:#ff8f8f}
+    *{box-sizing:border-box}body{margin:0;position:relative;isolation:isolate;background:radial-gradient(ellipse at 50% -15%,#263c43 0,transparent 48%),var(--bg);color:var(--text);font:15px/1.55 "DM Sans",sans-serif;min-height:100vh}
+    body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:url("circuit-traces.svg");background-position:center;background-size:cover;background-repeat:no-repeat;opacity:.34}
+    body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 18%,rgba(8,11,17,.46) 100%)}
+    .wrap{width:min(760px,calc(100% - 32px));margin:0 auto;padding:48px 0 60px}
+    header{text-align:center;margin-bottom:28px}.mark{display:inline-flex;align-items:center;justify-content:center;width:min(320px,78vw);height:125px;margin-bottom:18px}.mark img{display:block;width:100%;height:100%;object-fit:contain}
+    h1,h2{font-family:"Space Grotesk",sans-serif;letter-spacing:-.035em}h1{font-size:clamp(30px,6vw,44px);line-height:1.08;margin:0 0 10px}header p{color:var(--muted);margin:0}
+    .card{background:linear-gradient(145deg,rgba(25,32,46,.97),rgba(17,22,32,.97));border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 22px 70px #0005}
+    .release{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+    .eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.13em;color:var(--muted);font-weight:700}.version{font:600 22px "Space Grotesk",sans-serif;margin-top:3px}
+    .pill{font-size:12px;color:var(--accent2);background:#1c3931;border:1px solid #315c4c;border-radius:999px;padding:6px 10px;white-space:nowrap}
+    .steps{display:grid;gap:12px;margin:22px 0}.step{display:flex;gap:13px;align-items:flex-start;background:var(--panel2);border:1px solid #2b3547;border-radius:14px;padding:14px}
+    .num{display:grid;place-items:center;flex:0 0 28px;height:28px;border-radius:9px;background:#2d443e;color:var(--accent2);font-weight:700}
+    .step strong{display:block;margin-bottom:2px}.step p{margin:0;color:var(--muted);font-size:13px}
+    .install-area{border:1px dashed #49675e;border-radius:16px;padding:20px;text-align:center;background:#14221f}
+    .install-area p{color:var(--muted);font-size:13px;margin:8px 0 16px}
+    esp-web-install-button{display:block}esp-web-install-button::part(button){font:700 15px "DM Sans",sans-serif;background:var(--accent);color:#102019;border:0;border-radius:12px;padding:14px 25px;min-height:50px;cursor:pointer}
+    esp-web-install-button[disabled]{opacity:.45}
+    .status{margin-top:15px;min-height:22px;color:var(--muted);font-size:13px}.status.error{color:var(--bad)}.status.ok{color:var(--accent2)}
+    details{margin-top:18px;border-top:1px solid var(--line);padding-top:16px;color:var(--muted);font-size:13px}summary{cursor:pointer;color:var(--text);font-weight:600}
+    .notice{margin-top:18px;padding:13px 15px;border-radius:12px;background:#2b2519;border:1px solid #51432b;color:#e8d4a8;font-size:12px}
+    footer{text-align:center;color:#758196;font-size:12px;margin-top:22px}a{color:var(--accent2);text-decoration:none}a:hover{text-decoration:underline}
+    @media(max-width:520px){.wrap{padding-top:30px}.card{padding:18px}.release{align-items:flex-start;flex-direction:column}}
+  </style>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10.1.0/dist/web/install-button.js?module"></script>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div class="mark"><img src="https://raw.githubusercontent.com/cj2tech/signetboard-tcg-life-counter/main/docs/images/logo.svg" alt="SignetBoard logo"></div>
+    <h1>SignetBoard Installer</h1>
+    <p>Install the latest SignetBoard firmware over USB.</p>
+  </header>
+
+  <section class="card" aria-label="Firmware installer">
+    <div class="release">
+      <div>
+        <div class="eyebrow">Latest stable release</div>
+        <div class="version" id="version">Checking GitHub…</div>
+        <div class="eyebrow" id="published"></div>
+      </div>
+      <span class="pill" id="release-state">Checking release</span>
+    </div>
+
+    <div class="steps">
+      <div class="step"><span class="num">1</span><div><strong>Connect your board</strong><p>Use a USB-C data cable and connect the SignetBoard ESP32-S3 to your computer.</p></div></div>
+      <div class="step"><span class="num">2</span><div><strong>Choose the serial port</strong><p>Click Install below and select the USB serial device when your browser asks.</p></div></div>
+      <div class="step"><span class="num">3</span><div><strong>Flash the firmware</strong><p>Keep the board connected until the installer reports that it is finished.</p></div></div>
+    </div>
+
+    <div class="install-area">
+      <div style="font-size:25px" aria-hidden="true">⇩</div>
+      <strong>Ready to install?</strong>
+      <p id="install-help">The installer will become available when the release assets have been checked.</p>
+      <esp-web-install-button id="installer" disabled>
+        <span slot="unsupported">Use Chrome or Microsoft Edge on a desktop computer to flash over USB.</span>
+      </esp-web-install-button>
+      <div class="status" id="status" role="status" aria-live="polite">Loading release information…</div>
+    </div>
+
+    <div class="notice"><strong>Important:</strong> Flashing replaces the firmware currently on the board. Use a supported desktop browser (Chrome or Edge) and a USB data cable. This installer does not erase the entire flash unless the installer explicitly requires it.</div>
+
+    <details>
+      <summary>Troubleshooting</summary>
+      <ul>
+        <li>If no port appears, try another USB cable or USB port. Some cables are charge-only.</li>
+        <li>If the board does not connect, hold BOOT, tap RESET, release BOOT, then try again.</li>
+        <li>Close serial monitors or other applications using the board's COM port.</li>
+        <li>Do not unplug the board while writing firmware.</li>
+      </ul>
+      <p>Board: ESP32-S3 · 16 MB flash · 8 MB PSRAM · 320 × 480 display.</p>
+    </details>
+  </section>
+  <footer>
+    <a href="https://github.com/cj2tech/signetboard-tcg-life-counter">Source repository</a>
+    &nbsp;·&nbsp; <a href="https://github.com/cj2tech/signetboard-tcg-life-counter/releases">All releases</a>
+    <p>Unofficial browser-based installer for the SignetBoard project.</p>
+  </footer>
+</main>
+<script type="module">
+const OWNER = "cj2tech";
+const REPO = "signetboard-tcg-life-counter";
+const API = `https://api.github.com/repos/${OWNER}/${REPO}/releases/latest`;
+const $ = (id) => document.getElementById(id);
+const status = (message, kind = "") => { $("status").textContent = message; $("status").className = `status ${kind}`; };
+
+function assetBy(pattern, assets) {
+  return assets.find(a => pattern.test(a.name));
+}
+
+async function loadRelease() {
+  try {
+    const response = await fetch(API, {headers: {"Accept":"application/vnd.github+json"}});
+    if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);
+    const release = await response.json();
+    if (release.draft || release.prerelease) throw new Error("The latest release is not a stable published release.");
+    $("version").textContent = release.tag_name || release.name || "Latest";
+    $("published").textContent = release.published_at ? `Published ${new Date(release.published_at).toLocaleDateString()}` : "";
+    $("release-state").textContent = "Release found";
+    const assets = release.assets || [];
+
+    // PlatformIO/ESP-IDF standard image layout. These four binaries are written
+    // at their standard ESP32 offsets. Do not guess if the release naming differs.
+    const boot = assetBy(/(^|[-_])bootloader\.bin$/i, assets);
+    const partitions = assetBy(/(^|[-_])partitions?\.bin$/i, assets);
+    const bootApp = assetBy(/(^|[-_])boot_app0\.bin$/i, assets);
+    const app = assetBy(/(^|[-_])(firmware|application|app)\.bin$/i, assets);
+    const merged = assetBy(/(merged|factory|full)[-_]?.*\.bin$/i, assets);
+
+    let parts;
+    if (merged) {
+      parts = [{path: merged.browser_download_url, offset: 0}];
+    } else if (boot && partitions && bootApp && app) {
+      parts = [
+        {path: boot.browser_download_url, offset: 0x0000},
+        {path: partitions.browser_download_url, offset: 0x8000},
+        {path: bootApp.browser_download_url, offset: 0xe000},
+        {path: app.browser_download_url, offset: 0x10000}
+      ];
+    } else {
+      const names = assets.map(a => a.name).join(", ") || "no downloadable assets";
+      throw new Error(`Could not safely identify a complete ESP32 firmware image set. Release assets: ${names}. The installer needs either one merged/factory .bin or bootloader.bin, partitions.bin, boot_app0.bin and firmware.bin.`);
+    }
+
+    const manifest = {
+      name: "SignetBoard",
+      version: release.tag_name || "latest",
+      builds: [{
+        chipFamily: "ESP32-S3",
+        parts,
+        improv: false
+      }]
+    };
+    const blob = new Blob([JSON.stringify(manifest)], {type:"application/json"});
+    const manifestUrl = URL.createObjectURL(blob);
+    $("installer").setAttribute("manifest", manifestUrl);
+    $("installer").removeAttribute("disabled");
+    $("install-help").textContent = `Firmware ${release.tag_name} is ready. Connect the board and click Install.`;
+    status(`Ready to flash ${release.tag_name}.`, "ok");
+  } catch (error) {
+    $("release-state").textContent = "Installer unavailable";
+    $("release-state").style.color = "#ffb0b0";
+    $("install-help").textContent = "The firmware files could not be verified, so flashing has been disabled.";
+    status(error.message, "error");
+  }
+}
+loadRelease();
+</script>
+</body>
+</html>
