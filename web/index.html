@@ -144,7 +144,12 @@ async function loadRelease() {
     };
     const blob = new Blob([JSON.stringify(manifest)], {type:"application/json"});
     const manifestUrl = URL.createObjectURL(blob);
-    $("installer").setAttribute("manifest", manifestUrl);
+    const installer = $("installer");
+    // Blob URLs do not provide a normal directory base. Give ESP Web Tools
+    // the page directory explicitly before assigning the generated manifest.
+    installer.manifestDirectory = new URL(".", window.location.href).href;
+    installer.setAttribute("manifest-directory", installer.manifestDirectory);
+    installer.setAttribute("manifest", manifestUrl);
     $("installer").removeAttribute("disabled");
     $("install-help").textContent = `Firmware ${release.tag_name} is ready. Connect the board and click Install.`;
     status(`Ready to flash ${release.tag_name}.`, "ok");
