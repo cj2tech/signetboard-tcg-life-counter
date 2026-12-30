@@ -48,14 +48,39 @@ The board remembers the seating for each number of players. To change it during 
 | Tap the **+** half of a tile | Gain 1 life |
 | Tap the **-** half | Lose 1 life |
 | Hold either half | Change by 5, again and again |
-| Tap a **counter** | Change just that one, right on the tile |
+| Tap a **counter** | [Change just that one](#changing-a-counter), right on the tile |
 | Tap a player's **name** | Open their [player panel](Player-Panel) |
 | Tap the round **menu button** between the tiles | Open [[Tools]] and [[Settings]] |
 
 Every tile is turned to face its player. Poison, commander damage and other counters show
-as small badges on the tile. Tap one and a box with **-** and **+** opens over that tile, while
-the other tiles keep working. Hold for steps of 5. For commander damage, pick the opponent
-first. The box closes after 4 seconds without a tap, or when you tap beside it. A crown next to the name marks the monarch.
+as small badges on the tile. A crown next to the name marks the monarch.
+
+## Changing a counter
+
+![Changing energy on a tile, with four players and with two](images/counter-popup.png)
+
+Tap a counter on a tile to change just that one, without leaving the game screen. A box opens
+over that tile, facing its player:
+
+- Tap **-** or **+** to change it by 1, or hold for steps of 5. Commander tax goes by 2.
+- The box closes after 4 seconds without a tap, or when you tap beside it.
+- The other tiles keep working while it is open.
+
+A counter only shows once it is above 0. To add a new one, tap the player's **name** and open
+the [Counters tab](Player-Panel#counters).
+
+### Commander damage
+
+![Picking the opponent, changing the damage, and a two-player game](images/commander-damage.png)
+
+The commander damage badge shows the most damage taken from one opponent. Tap it to change it:
+
+1. **Damage from?** lists every opponent in their color, with the damage so far. Tap the one
+   who dealt it.
+2. Tap **-** or **+**.
+
+With two players there is only one opponent, so the first step is skipped. Life goes down too,
+unless you switch that off in **Settings > Game**.
 
 ## Undo
 

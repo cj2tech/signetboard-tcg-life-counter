@@ -4,6 +4,8 @@ Tap a player's **name** on their tile to open their panel. It opens facing that 
 
 On both tabs, tap a tile for -1 and its **+** for +1. Hold either one for steps of 5.
 
+Counters a player already has can also be [changed right on their tile](Playing-a-Game#changing-a-counter).
+
 ## Damage
 
 - **Poison**: 10 is out.
