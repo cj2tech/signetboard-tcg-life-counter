@@ -48,11 +48,14 @@ The board remembers the seating for each number of players. To change it during 
 | Tap the **+** half of a tile | Gain 1 life |
 | Tap the **-** half | Lose 1 life |
 | Hold either half | Change by 5, again and again |
+| Tap a **counter** | Change just that one, right on the tile |
 | Tap a player's **name** | Open their [player panel](Player-Panel) |
 | Tap the round **menu button** between the tiles | Open [[Tools]] and [[Settings]] |
 
 Every tile is turned to face its player. Poison, commander damage and other counters show
-as small badges on the tile. A crown next to the name marks the monarch.
+as small badges on the tile. Tap one and a box with **-** and **+** opens over that tile, while
+the other tiles keep working. Hold for steps of 5. For commander damage, pick the opponent
+first. The box closes after 4 seconds without a tap, or when you tap beside it. A crown next to the name marks the monarch.
 
 ## Undo
 
@@ -91,6 +94,10 @@ Pick one in **Settings > Game**:
 
 **This device is** sets which player the board belongs to. In Single, Focus and Duo, the arrows
 next to a name switch to another player.
+
+Single and Focus also ask how the board is turned: **Upright**, **Turned left** or **Turned
+right**. That turns the game screen and the player page; the menu stays upright. Change it later
+with **Turn the board**.
 
 A new game asks which view to use, except on linked boards. You can pick another one at any
 time.

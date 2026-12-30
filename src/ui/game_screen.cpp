@@ -10,6 +10,7 @@
 #include "../hal/audio.h"
 #include "../game/storage.h"
 #include <stdio.h>
+#include <initializer_list>
 #include <string.h>
 
 using namespace game;
@@ -87,6 +88,9 @@ static uint32_t  s_undo_until;          // undo button shows until this tick
 static uint32_t  s_undo_len;            // full countdown length, ms
 static constexpr int MENU_D = 46, UNDO_D = 42;   // round button sizes
 static lv_obj_t *s_menu_btn;     // for the link badge
+static lv_obj_t *s_base;         // horizontal solo view: the turned box everything is in, else nullptr
+static lv_obj_t *s_strip;        // in there: covers the bar, to draw it again
+lv_obj_t *ui_game_base() { return s_base; }
 lv_point_t ui_menu_button_pos()
 {
     if (!s_menu_btn) return {-100, -100};
@@ -98,7 +102,7 @@ lv_point_t ui_menu_button_pos()
 // True when a sideways tile is on screen (its name plate runs along a screen edge).
 bool ui_has_side_tiles()
 {
-    for (int i = 0; i < s_tile_count; i++) if (s_tiles[i].rot == 90 || s_tiles[i].rot == 270) return true;
+    for (int i = 0; i < s_tile_count; i++) if (s_tiles[i].slot.rot == 90 || s_tiles[i].slot.rot == 270) return true;
     return false;
 }
 static constexpr int UNDO_RING = UNDO_D + 10;    // undo button plus its countdown ring
@@ -179,6 +183,17 @@ static bool focus()
     return (ViewMode)st.view == ViewMode::Single && session_game().num_players() > 1 && st.focus;
 }
 
+// One player on a board that lies on its side: the whole game screen (and the
+// player page) is turned, and laid out 480 wide and 320 tall.
+static int solo_rot()
+{
+    if (shown_count() > 1) return 0;
+    const SoloTurn t = session_solo_turn();
+    return t == SoloTurn::Left ? 90 : t == SoloTurn::Right ? 270 : 0;
+}
+static int scr_w() { return solo_rot() ? SCR_H : SCR_W; }
+static int scr_h() { return solo_rot() ? SCR_W : SCR_H; }
+
 static lv_area_t s_empty;        // the empty spot of some layouts, x2 = 0: none
 
 // The tiles sit as picked when the game started (seats.h).
@@ -191,9 +206,10 @@ static int layout(Slot *out, lv_point_t *menu)
     s_empty = {0, 0, 0, 0};
     if (cnt <= 1) {
         const bool single = (ViewMode)st.view == ViewMode::Single;
-        out[0] = {0, 0, SCR_W, SCR_H - BAR_H, 0, (int8_t)shown[0], single && n > 1 ? SW_LOCAL : SW_NONE};
+        const int W = scr_w(), H = scr_h();
+        out[0] = {0, 0, (lv_coord_t)W, (lv_coord_t)(H - BAR_H), 0, (int8_t)shown[0], single && n > 1 ? SW_LOCAL : SW_NONE};
         if (focus()) { out[0].y = focus_h(); out[0].h -= focus_h(); }
-        *menu = {SCR_W / 2, SCR_H - BAR_H / 2};
+        *menu = {(lv_coord_t)(W / 2), (lv_coord_t)(H - BAR_H / 2)};
         return 1;
     }
     seats::Seat s[seats::MAX_SEATS];
@@ -265,6 +281,7 @@ static uint32_t s_alert_until;   // the turn button flashes until this tick
 
 static void start_undo_timer();
 static void refresh_undo();
+static void badge_cb(lv_event_t *e);
 
 static bool on_screen(int player)
 {
@@ -330,7 +347,7 @@ static void to_bar(lv_obj_t *b, lv_obj_t *scr)
     theme::trim(b);
 }
 
-static constexpr int BAR_PASS_W = (SCR_W - MENU_D) / 2 - 8 - BAR_EDGE;   // fills the side next to the menu
+static int bar_pass_w() { return (scr_w() - MENU_D) / 2 - 8 - BAR_EDGE; }   // fills the side next to the menu
 
 static constexpr int BAR_HALF_W = (SCR_W - 2 * BAR_EDGE - 4) / 2;         // without the menu button in between
 
@@ -410,7 +427,7 @@ static void set_bar_label(Tile &t)
     char buf[24];
     const Game &g = session_game();
     const bool under = bar_under();
-    const int room = under || undo_shown() ? BAR_TURN_W : BAR_PASS_W;
+    const int room = under || undo_shown() ? BAR_TURN_W : bar_pass_w();
     if (!timer_on()) {
         lv_obj_add_flag(t.clock, LV_OBJ_FLAG_HIDDEN);
         snprintf(buf, sizeof(buf), "Turn %d", g.round());
@@ -586,8 +603,8 @@ static void place_corners(Tile &t)
     int y = lv_obj_get_y(t.life) + lv_obj_get_height(t.life) + dy;
     if (y + lh > bottom) dy -= y + lh - bottom;
     if (t.low) lv_obj_align_to(t.delta, t.life, LV_ALIGN_OUT_LEFT_MID, -4, 0);   // the badges are on the right
-    else if (-dy <= below) lv_obj_align_to(t.delta, t.life, LV_ALIGN_OUT_BOTTOM_MID, 0, dy);
-    else lv_obj_align_to(t.delta, t.life, LV_ALIGN_OUT_RIGHT_BOTTOM, 2, -below);   // no room under: beside the digits
+    else if (-dy <= below && !s_base) lv_obj_align_to(t.delta, t.life, LV_ALIGN_OUT_BOTTOM_MID, 0, dy);
+    else lv_obj_align_to(t.delta, t.life, LV_ALIGN_OUT_RIGHT_BOTTOM, 2, -below);   // no room under (or horizontal): beside the digits
 }
 
 // From the bottom edge, where it was just put, to the same place at the top edge.
@@ -610,12 +627,24 @@ static void empty_spot(lv_obj_t *parent, int x, int y)
     lv_obj_set_style_bg_opa(e, LV_OPA_50, 0);
 }
 
+// Badges with something to show
+static int badge_count(int player)
+{
+    const Game &g = session_game();
+    const Player &p = g.player(player);
+    int k = (p.poison != 0) + (g.is_commander() && g.max_cmd_dmg(player));
+    for (int i = 0; i < NUM_COUNTERS; i++) k += p.ctr[i] != 0;
+    return k;
+}
+// Horizontal: one row of big badges, or of small ones when they don't fit or with the others on top.
+static bool wide_big(int player) { return !focus() && badge_count(player) <= 8; }
+
 static void build_tile(lv_obj_t *board, int idx, const Slot &s)
 {
     Tile &t = s_tiles[idx];
     t = Tile{};
     t.player = s.player;
-    t.rot = s.rot;
+    t.rot = s_base ? (int16_t)solo_rot() : s.rot;   // which way its pages and questions face
     t.shown_out = -1;
     t.shown_frame = -1;
     t.slot = s;
@@ -795,8 +824,8 @@ static void build_tile(lv_obj_t *board, int idx, const Slot &s)
 
     // Life total
     // Single view has room for every badge, bigger and in two rows.
-    t.big = focus() || (s.w >= 300 && s.h >= 400);
-    int status_h = t.big ? 2 * 66 + 4 : BADGE_H_MIN;   // badge: icon over number
+    t.big = s_base ? wide_big(s.player) : focus() || (s.w >= 300 && s.h >= 400);
+    int status_h = t.big ? s_base ? 66 : 2 * 66 + 4 : BADGE_H_MIN;   // badge: icon over number
     // The low, wide tile (7 players): the badges sit right of the number
     // instead of above it, and the digits are as big as on the six other tiles.
     t.low = cw > 200 && ch < 100;
@@ -814,6 +843,14 @@ static void build_tile(lv_obj_t *board, int idx, const Slot &s)
     // Badges get their full height; where the digits leave too little room (the
     // bottom player of 5), the life total goes one size down.
     if (t.low) status_h = BADGE_H - 5;   // clear of the + sign
+    else if (s_base) {   // horizontal: the digits get smaller until the badges fit above them
+        while (plate_y - 3 - digits_h - 2 - frame < status_h + 6) {
+            const lv_font_t *next = theme::life_font(cw - 2 * 36, lv_font_get_line_height(lf) - 1);
+            if (lv_font_get_line_height(next) >= lv_font_get_line_height(lf)) break;
+            lf = next;
+            digits_h = digit_height(lf);
+        }
+    }
     else if (!t.big) {
         auto room = [&] { return plate_y - 3 - digits_h - 2 - frame; };
         if (ch < 140 && room() < BADGE_H_MIN + 4) {
@@ -823,13 +860,13 @@ static void build_tile(lv_obj_t *board, int idx, const Slot &s)
         status_h = LV_CLAMP(BADGE_H_MIN, room(), BADGE_H);
     }
     t.life = theme::label(t.box, "", lf, theme::text());
-    int life_y = ((t.big ? 28 : status_h) - head_h) / 2;   // Single view: keep it where it was before the big badges
+    int life_y = ((t.big && !s_base ? 28 : status_h) - head_h) / 2;   // Single view: keep it where it was before the big badges
     int digits_end = ch / 2 + life_y + lv_font_get_line_height(lf) / 2 - theme::digit_bottom_gap(lf);
     int lift = LV_MAX(0, digits_end - (plate_y - 3));
     if (t.low) lift = digits_end - (frame + plate_y + digits_h) / 2;   // centered above the plate
     life_y -= lift;
     digits_end -= lift;
-    if (focus()) {   // the digits in the middle of the tile, level with - and +
+    if (focus() && !s_base) {   // the digits in the middle of the tile, level with - and +
         const int off = ch / 2 - (digits_end - digits_h / 2);
         life_y += off;
         digits_end += off;
@@ -889,6 +926,8 @@ static void build_tile(lv_obj_t *board, int idx, const Slot &s)
         }
         t.badge[b] = make_counter(t.status, st, col, &t.badge_lbl[b], t.big, status_h);
         t.badge_shown[b] = -1;
+        lv_obj_set_ext_click_area(t.badge[b], t.big ? 3 : 1);
+        lv_obj_add_event_cb(t.badge[b], badge_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)(idx << 8 | b));
     }
     t.more = theme::label(t.status, "", small ? &lv_font_montserrat_14 : &lv_font_montserrat_16, theme::text());
     t.gap = lv_obj_create(t.status);
@@ -993,6 +1032,208 @@ static void refresh_badges(Tile &t)
     }
     const int edge = LV_MAX(0, (t.cw - lv_obj_get_width(t.status)) / 2 - 6);   // but never off the tile
     lv_obj_set_style_translate_x(t.status, LV_CLAMP(-edge, shift, edge), 0);
+}
+
+// ---------------------------------------------------------------- one counter, changed on the tile
+// Tapping a badge opens a small box on that player's own tile (facing them) with
+// - and +. It closes by itself, or with a tap beside it. The other tiles stay usable.
+static constexpr uint32_t POP_MS = 4000;
+static lv_obj_t *s_pop, *s_pop_num;      // layer over the tile, and the number in the box
+static lv_obj_t *s_pop_old;              // closed, and deleted in the next tick (it may be closing from its own event)
+static int       s_pop_tile, s_pop_badge;
+static int       s_pop_from;             // commander damage: the opponent it is from, -1 = still to be picked
+static uint32_t  s_pop_until;
+
+static Stat badge_stat(int b)
+{
+    return b == B_POISON ? Stat::Poison : b == B_CMD ? Stat::CmdDmg : tracker(2 + b - B_FIRST_COUNTER).stat;
+}
+
+static int badge_value(int player, int b)
+{
+    const Player &p = session_game().player(player);
+    return b == B_POISON ? p.poison : b == B_CMD ? p.cmd_dmg[s_pop_from] : p.ctr[b - B_FIRST_COUNTER];
+}
+
+static void pop_free()
+{
+    if (s_pop_old) lv_obj_del(s_pop_old);
+    s_pop_old = nullptr;
+}
+
+static void pop_close()
+{
+    if (!s_pop) return;
+    pop_free();
+    lv_obj_add_flag(s_pop, LV_OBJ_FLAG_HIDDEN);
+    s_pop_old = s_pop;
+    s_pop = nullptr;
+    ui_rot_dirty(s_tiles[s_pop_tile].box);
+}
+
+// The number, in the largest font that fits between the buttons.
+static void pop_number(int v)
+{
+    char txt[8];
+    snprintf(txt, sizeof(txt), "%d", v);
+    const int room = lv_obj_get_style_width(lv_obj_get_parent(s_pop_num), 0) - 2;
+    const lv_font_t *f = nullptr;
+    for (int px : {48, 32, 24}) {
+        if (px == 48 && lv_obj_get_style_height(lv_obj_get_parent(s_pop_num), 0) < 44) continue;   // low tile
+        lv_point_t sz;
+        f = theme::num_font(px);
+        lv_txt_get_size(&sz, txt, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (sz.x <= room) break;
+        f = &lv_font_montserrat_16;      // three digits on a small tile
+    }
+    if (lv_obj_get_style_text_font(s_pop_num, 0) != f) lv_obj_set_style_text_font(s_pop_num, f, 0);
+    lv_label_set_text(s_pop_num, txt);
+}
+
+static void pop_cb(lv_event_t *e)
+{
+    const int sign = lv_event_get_user_data(e) ? 1 : -1;
+    const lv_event_code_t c = lv_event_get_code(e);
+    if (!s_pop || (c != LV_EVENT_SHORT_CLICKED && c != LV_EVENT_LONG_PRESSED && c != LV_EVENT_LONG_PRESSED_REPEAT)) return;
+    Tile &t = s_tiles[s_pop_tile];
+    const Stat st = badge_stat(s_pop_badge);
+    const TrackerInfo *ti = tracker_for(st);
+    s_pop_until = lv_tick_get() + POP_MS;
+    if (session_apply(Change{(uint8_t)t.player, (uint8_t)st, (uint8_t)(st == Stat::CmdDmg ? s_pop_from : 0), (int16_t)(sign * (ti ? ti->step : 1) * (c == LV_EVENT_SHORT_CLICKED ? 1 : HOLD_STEP))})) {
+        if ((sign > 0) == (st != Stat::Poison && st != Stat::CmdDmg)) ui_sound_up(); else ui_sound_down();
+        ui_refresh_player(t.player);
+    }
+}
+
+static void pop_open(int idx, int b, int from);
+
+static void pop_from_cb(lv_event_t *e)   // an opponent picked: their - and +
+{
+    ui_sound_click();
+    pop_open(s_pop_tile, B_CMD, (int)(uintptr_t)lv_event_get_user_data(e));
+}
+
+static void badge_cb(lv_event_t *e)
+{
+    const uintptr_t u = (uintptr_t)lv_event_get_user_data(e);
+    const int idx = (int)(u >> 8), b = (int)(u & 0xFF);
+    ui_sound_click();
+    // Two players: the damage can only be from the other one.
+    pop_open(idx, b, b == B_CMD && session_game().num_players() == 2 ? 1 - s_tiles[idx].player : -1);
+}
+
+static void pop_open(int idx, int b, int from)
+{
+    Tile &t = s_tiles[idx];
+    pop_close();
+    s_pop_from = from;
+    const bool pick = b == B_CMD && from < 0;
+    const Stat st = badge_stat(b);
+    const TrackerInfo *ti = tracker_for(st);
+    const lv_color_t col = st == Stat::Poison ? lv_color_hex(0x9BE15D) : pick ? lv_color_white()
+                         : b == B_CMD ? lv_color_mix(theme::player(session_game().player(from).color), lv_color_white(), 200) : counter_color(st);
+    s_pop_tile = idx;
+    s_pop_badge = b;
+    s_pop_until = lv_tick_get() + POP_MS;
+
+    const int bw = lv_obj_get_style_border_width(t.box, 0), cw = t.cw - 2 * bw;
+    const int H = lv_obj_get_height(t.box) - 2 * bw;
+    s_pop = lv_obj_create(t.box);
+    theme::plain(s_pop);
+    lv_obj_set_size(s_pop, cw, H);
+    lv_obj_set_y(s_pop, -t.top);
+    lv_obj_set_style_bg_color(s_pop, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(s_pop, LV_OPA_50, 0);
+    lv_obj_add_event_cb(s_pop, [](lv_event_t *) { pop_close(); }, LV_EVENT_CLICKED, nullptr);
+
+    const int w = LV_MIN(cw - 6, t.big ? 260 : pick ? 250 : 210);
+    const int foes = session_game().num_players() - 1;
+    const int cols = foes <= 3 && w >= 180 ? foes : foes > 4 && w >= 180 ? 4 : 2, rows = (foes + cols - 1) / cols;
+    const int h = LV_MIN(H - 8, t.big ? 124 : pick && rows > 1 ? 144 : 104);
+    lv_obj_t *box = lv_obj_create(s_pop);
+    theme::plain(box);
+    lv_obj_set_size(box, w, h);
+    lv_obj_set_style_bg_color(box, lv_color_hex(0x15181E), 0);
+    lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(box, theme::rad(12), 0);
+    lv_obj_set_style_border_color(box, col, 0);
+    lv_obj_set_style_border_width(box, 2, 0);
+    // In the middle, or as far down as it takes to clear the menu button.
+    int y = (H - h) / 2;
+    auto hits_menu = [&](int at) {
+        const int x = (t.cw - w) / 2, v = at + bw;
+        const lv_area_t a = frame_to_screen(t.slot, t.cw, lv_obj_get_height(t.box), {(lv_coord_t)x, (lv_coord_t)v, (lv_coord_t)(x + w), (lv_coord_t)(v + h)});
+        lv_area_t hit;
+        return _lv_area_intersect(&hit, &a, &s_avoid[0]);
+    };
+    if (hits_menu(y))
+        for (int k = y + 1; k <= H - h - 4; k++) if (!hits_menu(k)) { y = k; break; }
+    lv_obj_align(box, LV_ALIGN_TOP_MID, 0, y);
+
+    const int iw = w - 4, ih = h - 4;
+    const int bt = LV_MIN(iw * 32 / 100, 64), bh = ih - 32;
+    lv_obj_t *top = lv_obj_create(box);
+    theme::plain(top);
+    lv_obj_clear_flag(top, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(top, iw, 20);
+    lv_obj_align(top, LV_ALIGN_TOP_MID, 0, 6);
+    lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(top, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(top, 5, 0);
+    counter_icon(top, st, 16, col);
+    theme::label(top, b == B_CMD ? (pick ? (w >= 180 ? "Damage from?" : "From?") : session_game().player(from).name) : ti ? ti->name : "Poison", &lv_font_montserrat_14, lv_color_white());
+    if (pick) {     // one button per opponent, in their color, with the damage so far
+        s_pop_num = nullptr;
+        const int gap = 4, bw2 = (iw - 6 - gap * (cols - 1)) / cols, bh2 = (bh - gap * (rows - 1)) / rows;
+        int k = 0;
+        for (int p = 0; p <= foes; p++) {
+            if (p == t.player) continue;
+            const Player &o = session_game().player(p);
+            lv_obj_t *f = theme::button(box, nullptr, bw2, bh2, pop_from_cb, (void *)(uintptr_t)p);
+            theme::fill(f, theme::player(o.color));
+            lv_obj_set_style_pad_all(f, 0, 0);
+            lv_obj_set_pos(f, 3 + k % cols * (bw2 + gap), 29 + k / cols * (bh2 + gap));
+            const lv_color_t ink = theme::outline() ? theme::text() : lv_color_white();
+            const bool two = bh2 >= 44;
+            char nm[NAME_LEN + 1];
+            snprintf(nm, sizeof(nm), "%s", o.name);
+            int num = 0;
+            if (bw2 < (two ? 62 : 100) && sscanf(o.name, "Player %d", &num) == 1) snprintf(nm, sizeof(nm), "P%d", num);
+            lv_obj_t *l = theme::label(f, nm, &lv_font_montserrat_12, ink);
+            lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+            lv_obj_set_size(l, two ? bw2 - 6 : bw2 / 2 - 3, 15);
+            lv_obj_set_style_text_align(l, two ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_LEFT, 0);
+            lv_obj_align(l, two ? LV_ALIGN_TOP_MID : LV_ALIGN_LEFT_MID, two ? 0 : 5, two ? 5 : 0);
+            l = theme::label(f, "", two && bh2 >= 54 ? &lv_font_montserrat_24 : two ? &lv_font_montserrat_20 : &lv_font_montserrat_16, ink);
+            lv_label_set_text_fmt(l, "%d", session_game().player(t.player).cmd_dmg[p]);
+            lv_obj_align(l, two ? LV_ALIGN_BOTTOM_MID : LV_ALIGN_RIGHT_MID, two ? 0 : -5, two ? -4 : 0);
+            k++;
+        }
+        ui_rot_dirty(t.box);
+        return;
+    }
+    for (int k = 0; k < 2; k++) {
+        lv_obj_t *b2 = theme::button(box, k ? LV_SYMBOL_PLUS : LV_SYMBOL_MINUS, bt, bh, nullptr, nullptr);
+        lv_obj_set_style_bg_color(b2, lv_color_hex(0x39414F), 0);
+        lv_obj_set_style_text_color(b2, lv_color_white(), 0);
+        lv_obj_align(b2, k ? LV_ALIGN_BOTTOM_RIGHT : LV_ALIGN_BOTTOM_LEFT, k ? -3 : 3, -3);
+        lv_obj_add_event_cb(b2, pop_cb, LV_EVENT_ALL, (void *)(uintptr_t)k);
+    }
+    const int mid = iw - 2 * bt - 6;
+    lv_obj_t *m = lv_obj_create(box);
+    theme::plain(m);
+    lv_obj_clear_flag(m, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(m, mid, bh);
+    lv_obj_align(m, LV_ALIGN_BOTTOM_MID, 0, -3);
+    s_pop_num = theme::label(m, "", theme::num_font(24), lv_color_white());
+    pop_number(badge_value(t.player, b));
+    lv_obj_center(s_pop_num);
+    ui_rot_dirty(t.box);
+}
+
+static void pop_refresh(const Tile &t)
+{
+    if (s_pop && s_pop_num && s_pop_tile == &t - s_tiles) pop_number(badge_value(t.player, s_pop_badge));
 }
 
 static void start_undo_timer()
@@ -1183,6 +1424,25 @@ static void build_center(lv_obj_t *scr, lv_point_t menu, lv_point_t undo)
 
 // ---------------------------------------------------------------- refresh
 
+// Horizontal: another badge size, which moves the digits too. Undo stays up.
+static void resize_badges()
+{
+    static bool waiting;
+    if (waiting) return;
+    waiting = true;
+    lv_async_call([](void *) {
+        waiting = false;
+        if (!s_base || !s_tile_count || s_tiles[0].big == wide_big(s_tiles[0].player)) return;
+        const uint32_t until = s_undo_until;
+        const bool pop = s_pop;            // the counter being changed stays open too
+        const int badge = s_pop_badge, from = s_pop_from;
+        ui_rebuild();
+        if (pop) pop_open(0, badge, from);
+        s_undo_until = until;
+        refresh_undo();
+    }, nullptr);
+}
+
 static void refresh_tile(Tile &t)
 {
     const Game &g = session_game();
@@ -1347,7 +1607,7 @@ static void refresh_tile(Tile &t)
         const int cy = s_bar_y - BAR_BTN_H / 2;
         if (turn_btn && !bar_spot()) {
             // here, because the timer can be switched on and off during a game
-            lv_obj_set_width(t.pass, !bar_under() ? BAR_PASS_W : timer_on() ? BAR_HALF_W : SCR_W - 2 * BAR_EDGE - BAR_TURN_W - 4);   // four, no timer: all the room that is left (user)
+            lv_obj_set_width(t.pass, !bar_under() ? bar_pass_w() : timer_on() ? BAR_HALF_W : SCR_W - 2 * BAR_EDGE - BAR_TURN_W - 4);   // four, no timer: all the room that is left (user)
             bar_left(t.turn, !timer_on() || bar_under() ? -BAR_BTN_H / 2 : s_bar_rot ? 2 : -25);
             if (!timer_on()) lv_obj_set_height(t.turn, BAR_BTN_H);
             lv_obj_align(t.pass, s_bar_rot ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT, s_bar_rot ? BAR_EDGE : -BAR_EDGE, cy);
@@ -1391,10 +1651,8 @@ static void refresh_tile(Tile &t)
         up = LV_MAX(0, cy + 5 - (t.stacked ? t.turn : t.info)->coords.y1);
         if (init && t.init->coords.y2 < t.head->coords.y1) up = LV_MAX(up, cy + 10 - t.init->coords.y1);
     }
-    if (focus()) {   // a second row of badges pushes the life total and the signs down
-        int badges = (p.poison != 0) + (g.is_commander() && g.max_cmd_dmg(t.player));
-        for (int i = 0; i < NUM_COUNTERS; i++) badges += p.ctr[i] != 0;
-        const int down = badges > 6 ? t.life_down : 0;
+    if (focus() && !s_base) {   // a second row of badges pushes the life total and the signs down
+        const int down = badge_count(t.player) > 6 ? t.life_down : 0;
         lv_obj_align(t.life, LV_ALIGN_CENTER, 0, t.life_y + down);
         up = -down;
     }
@@ -1432,8 +1690,10 @@ static void refresh_tile(Tile &t)
 
     if (bones) lv_obj_add_flag(t.delta, LV_OBJ_FLAG_HIDDEN);
 
+    if (s_base && t.big != wide_big(t.player)) resize_badges();
     refresh_badges(t);
     place_corners(t);
+    pop_refresh(t);
     ui_rot_dirty(t.box);
 }
 
@@ -1447,11 +1707,11 @@ static void build_others(lv_obj_t *scr)
 {
     s_other_count = 0;
     if (!focus()) return;
-    const int n = session_game().num_players(), k = n - 1, me = s_tiles[0].player;
+    const int n = session_game().num_players(), k = n - 1, me = s_tiles[0].player, W = scr_w();
     for (int i = 0; i < k; i++) {
         Other &o = s_others[s_other_count++];
         o.player = (int8_t)((me + 1 + i) % n);   // seat order, starting left of this board's player
-        const int a = SCR_W * i / k, b = SCR_W * (i + 1) / k, g = k > 5 ? 1 : k > 4 ? 2 : GAP;
+        const int a = W * i / k, b = W * (i + 1) / k, g = k > 5 ? 1 : k > 4 ? 2 : GAP;
         o.box = lv_obj_create(scr);
         theme::plain(o.box);
         lv_obj_clear_flag(o.box, LV_OBJ_FLAG_CLICKABLE);
@@ -1537,6 +1797,7 @@ static void refresh_others()
         lv_obj_align(o.out, LV_ALIGN_TOP_MID, 0, y + nh + 2);
         if (out) { lv_obj_add_flag(o.life, LV_OBJ_FLAG_HIDDEN); lv_obj_clear_flag(o.out, LV_OBJ_FLAG_HIDDEN); }
         else     { lv_obj_clear_flag(o.life, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(o.out, LV_OBJ_FLAG_HIDDEN); }
+        ui_rot_dirty(o.box);
     }
 }
 
@@ -1550,10 +1811,11 @@ static void refresh_undo()
         else lv_obj_add_flag(s_undo_btn, LV_OBJ_FLAG_HIDDEN);
         for (int i = 0; i < s_tile_count; i++)   // the round box may get wider or narrower
             if (s_tiles[i].bar && session_game().turn_player() >= 0) { set_turn_label(s_tiles[i]); ui_rot_dirty(s_bar); }
+        ui_rot_dirty(s_strip);
     }
     if (show && s_undo_len) {
         int v = (int)((int64_t)left * 1000 / s_undo_len);
-        if (lv_arc_get_value(s_undo_ring) != v) lv_arc_set_value(s_undo_ring, v);
+        if (lv_arc_get_value(s_undo_ring) != v) { lv_arc_set_value(s_undo_ring, v); ui_rot_dirty(s_undo_btn); }
     }
 }
 
@@ -1574,6 +1836,7 @@ void ui_refresh_all()
     turn_bar(false);
     for (int i = 0; i < s_tile_count; i++) refresh_tile(s_tiles[i]);
     if (s_bar) ui_rot_dirty(s_bar);
+    ui_rot_dirty(s_strip);
     refresh_others();
     refresh_undo();
     ui_player_panel_refresh();
@@ -1805,6 +2068,8 @@ static void out_tick(uint32_t now)
 
 static void tick_cb(lv_timer_t *)
 {
+    pop_free();
+    if (s_pop && (int32_t)(s_pop_until - lv_tick_get()) <= 0) pop_close();
     uint32_t now = lv_tick_get();
     out_tick(now);
     for (int i = 0; i < s_tile_count; i++) {
@@ -1860,20 +2125,32 @@ static void pick_tick();
 
 void ui_rebuild()
 {
+    s_pop = s_pop_old = nullptr;     // deleted with the tiles
     lv_obj_t *scr = lv_scr_act();
     pick_hide();
     steal_end();     // players may have changed
     lv_obj_clean(scr);
     s_undo_btn = nullptr;
     s_menu_btn = nullptr;
+    s_base = s_strip = nullptr;
     theme::screen_bg(scr);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    if (const int rot = solo_rot()) {
+        scr = s_base = ui_rotated_box(scr, 0, 0, SCR_W, SCR_H, rot);
+        theme::screen_bg(s_base);        // fades from its own top to its own bottom
+        lv_obj_set_style_bg_opa(s_base, LV_OPA_COVER, 0);
+        s_strip = lv_obj_create(s_base);
+        theme::plain(s_strip);
+        lv_obj_clear_flag(s_strip, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_size(s_strip, scr_w(), BAR_H);
+        lv_obj_set_pos(s_strip, 0, scr_h() - BAR_H);
+    }
 
     Slot slots[MAX_PLAYERS];
     lv_point_t menu, undo;
     s_tile_count = layout(slots, &menu);
     s_bar_y = bar_under() ? SCR_H - BAR_H / 2 : menu.y;
-    s_bar_area = {0, (lv_coord_t)(s_bar_y - BAR_H / 2), SCR_W - 1, (lv_coord_t)(s_bar_y + BAR_H / 2 - 1)};
+    s_bar_area = {0, (lv_coord_t)(s_bar_y - BAR_H / 2), (lv_coord_t)(scr_w() - 1), (lv_coord_t)(s_bar_y + BAR_H / 2 - 1)};
     if (bar_spot()) s_bar_area = {(lv_coord_t)(s_empty.x1 + GAP), (lv_coord_t)(s_empty.y1 + GAP), (lv_coord_t)(s_empty.x2 - GAP), (lv_coord_t)(s_empty.y2 - GAP)};
     s_bar = nullptr;
     s_bar_rot = 0;
@@ -1924,6 +2201,8 @@ static void pick_hide()
 {
     if (s_pick_layer) { lv_obj_del_async(s_pick_layer); s_pick_layer = nullptr; }
     for (lv_obj_t *&d : s_pick_dim) if (d) { lv_obj_del(d); d = nullptr; }
+    if (s_base && s_pick_banner) { lv_obj_del(s_pick_banner); ui_rot_dirty(s_base); }   // else gone with the layer
+    s_pick_banner = nullptr;
     s_pick_step = -1;
 }
 
@@ -1954,6 +2233,7 @@ static void pick_show(int step)
         lv_obj_set_style_text_color(s_pick_lbl, theme::on(theme::player(p.color)), 0);
         if (final) lv_label_set_text_fmt(s_pick_lbl, "%s goes first!", p.name);
         else lv_label_set_text(s_pick_lbl, p.name);
+        ui_rot_dirty(s_pick_banner);
     }
 }
 
@@ -1962,6 +2242,7 @@ static void pick_tap_cb(lv_event_t *)
     if (!s_pick_done) return;        // only once it has stopped
     lv_point_t p;
     lv_indev_get_point(lv_indev_get_act(), &p);
+    if (s_base) p = solo_rot() == 90 ? lv_point_t{p.y, (lv_coord_t)(SCR_W - 1 - p.x)} : lv_point_t{(lv_coord_t)(SCR_H - 1 - p.y), p.x};
     const bool banner = _lv_area_is_point_on(&s_pick_banner->coords, &p, 0);
     const bool menu = !banner && _lv_area_is_point_on(&s_avoid[0], &p, 0);
     const bool undo = !banner && undo_shown() && _lv_area_is_point_on(&s_avoid[1], &p, 0);
@@ -1985,7 +2266,7 @@ static void pick_build()
     // Dims go over the tiles, under the center buttons: the menu button is never
     // dimmed. One per player, or one for everything if not all players are here.
     for (int i = 0; i < (s_pick_tiles ? s_tile_count : 1); i++) {
-        lv_obj_t *d = lv_obj_create(lv_scr_act());
+        lv_obj_t *d = lv_obj_create(lv_obj_get_parent(s_undo_btn));
         lv_obj_move_to_index(d, lv_obj_get_index(s_undo_btn));
         theme::plain(d);
         lv_obj_set_style_bg_color(d, lv_color_black(), 0);
@@ -1996,12 +2277,13 @@ static void pick_build()
             lv_obj_set_size(d, sl.w - 2 * GAP, sl.h - 2 * GAP);
             lv_obj_set_style_radius(d, theme::rad(14), 0);
         } else {
-            lv_obj_set_size(d, SCR_W, SCR_H);
+            lv_obj_set_size(d, scr_w(), scr_h());
+            ui_rot_dirty(s_base);
             lv_obj_set_style_bg_opa(d, LV_OPA_60, 0);
         }
         s_pick_dim[i] = d;
     }
-    s_pick_banner = lv_obj_create(s_pick_layer);
+    s_pick_banner = lv_obj_create(s_base ? s_base : s_pick_layer);   // horizontal: turned with the game screen
     theme::plain(s_pick_banner);
     lv_obj_set_size(s_pick_banner, 280, 64);
     lv_obj_center(s_pick_banner);

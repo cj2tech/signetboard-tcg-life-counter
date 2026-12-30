@@ -1003,13 +1003,32 @@ static void chip_update()
 {
     LinkStatus ls = link_status();
     bool on = ls == LinkStatus::Hosting || ls == LinkStatus::Linked || ls == LinkStatus::Lost || ls == LinkStatus::Joining;
+    // Horizontal solo view: part of the turned game screen, so it is made again with that
+    static lv_obj_t *base;
+    lv_obj_t *const now_base = ui_game_base();
+    if (now_base != base) {
+        if (s_chip) lv_obj_del(s_chip);
+        if (s_chip2) lv_obj_del(s_chip2);
+        base = now_base;
+    }
+    // What is on the screen; the turned one is only drawn again when it changes
+    static uint32_t drawn;
+    auto draw = [&](uint32_t what) {
+        if (!base) { drawn = 0; return; }
+        if (what == drawn) return;
+        drawn = what;
+        ui_rot_dirty(base);
+    };
     if (!on || s_root || ui_menu_is_open() || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open()) {   // would cover the pick's banner
         if (s_chip) lv_obj_add_flag(s_chip, LV_OBJ_FLAG_HIDDEN);
         if (s_chip2) lv_obj_add_flag(s_chip2, LV_OBJ_FLAG_HIDDEN);
+        draw(1);
         return;
     }
     if (!s_chip) {
-        s_chip = lv_obj_create(lv_layer_sys());
+        s_chip = lv_obj_create(base ? base : lv_layer_sys());
+        lv_obj_add_event_cb(s_chip, [](lv_event_t *) { s_chip = nullptr; }, LV_EVENT_DELETE, nullptr);
+        drawn = 0;
         theme::plain(s_chip);
         lv_obj_add_event_cb(s_chip, chip_tap_cb, LV_EVENT_CLICKED, nullptr);
         lv_obj_set_size(s_chip, LV_SIZE_CONTENT, 26);
@@ -1050,7 +1069,8 @@ static void chip_update()
     if (waiting) lv_obj_add_flag(s_chip, LV_OBJ_FLAG_CLICKABLE);
     else lv_obj_clear_flag(s_chip, LV_OBJ_FLAG_CLICKABLE);
     if (!s_chip2) {
-        s_chip2 = lv_obj_create(lv_layer_sys());
+        s_chip2 = lv_obj_create(base ? base : lv_layer_sys());
+        lv_obj_add_event_cb(s_chip2, [](lv_event_t *) { s_chip2 = nullptr; }, LV_EVENT_DELETE, nullptr);
         theme::plain(s_chip2);
         lv_obj_clear_flag(s_chip2, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_size(s_chip2, LV_SIZE_CONTENT, 26);
@@ -1083,7 +1103,7 @@ static void chip_update()
         // Sideways tiles keep their name plates at the screen's left and right edges (about 40 px):
         // if a half would reach one, stack the halves above and below the button instead.
         int edge = ui_has_side_tiles() ? 48 : 2;
-        if (x1 >= edge && x2 + lv_obj_get_width(s_chip2) <= LV_HOR_RES - edge) {
+        if (x1 >= edge && x2 + lv_obj_get_width(s_chip2) <= (base ? lv_obj_get_width(base) : LV_HOR_RES) - edge) {
             lv_obj_align(s_chip, LV_ALIGN_TOP_LEFT, x1, m.y - 13);
             lv_obj_align(s_chip2, LV_ALIGN_TOP_LEFT, x2, m.y - 13);
         } else {
@@ -1105,6 +1125,7 @@ static void chip_update()
         lv_obj_align(s_chip, LV_ALIGN_TOP_LEFT, m.x + 11, m.y - 23);
     }
     lv_obj_clear_flag(s_chip, LV_OBJ_FLAG_HIDDEN);
+    draw(2u | (uint32_t)full << 2 | (uint32_t)ls << 3 | (uint32_t)boards << 8 | (uint32_t)link_code() << 16);
 }
 
 // ---------------------------------------------------------------- tick

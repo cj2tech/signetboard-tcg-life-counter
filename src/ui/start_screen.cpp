@@ -12,7 +12,7 @@ static lv_obj_t *s_page, *s_custom_lbl;
 static int       s_life, s_custom, s_players;   // s_players 0: only the seating of the game that is on
 static bool      s_commander;
 static bool      s_from_players;                    // started with "How many players?"
-static enum { AT_PLAYERS, AT_LIFE, AT_CUSTOM, AT_VIEW, AT_SEATS } s_at;   // the page on now
+static enum { AT_PLAYERS, AT_LIFE, AT_CUSTOM, AT_VIEW, AT_TURN, AT_SEATS } s_at;   // the page on now
 static int       s_tiles;                           // tiles on this board, and whose they are
 static uint8_t   s_shown[MAX_PLAYERS];
 static bool      s_whole;                           // the new game shows everyone on this board
@@ -27,6 +27,8 @@ static void show_life();
 static void show_custom();
 static void show_view();
 static void show_seats();
+static void view_page();
+static void turn_page();
 static void back_cb(lv_event_t *);
 
 static lv_obj_t *page(const char *title)
@@ -125,10 +127,11 @@ static void start_game()
 static void back_cb(lv_event_t *)
 {
     ui_sound_click();
-    if (s_link_done) ui_start_close();       // the picked players are still below
+    if (s_at == AT_TURN && s_players > 1) view_page();
+    else if (s_link_done) ui_start_close();       // the picked players are still below
     else if (s_at == AT_LIFE) show_players();
     else if (s_at == AT_SEATS && s_whole && s_players > 1) show_view();
-    else if (s_at == AT_CUSTOM || ((s_at == AT_VIEW || s_at == AT_SEATS) && s_from_players)) show_life();
+    else if (s_at == AT_CUSTOM || ((s_at == AT_VIEW || s_at == AT_TURN || s_at == AT_SEATS) && s_players && s_from_players)) show_life();
     else ui_start_close();
 }
 
@@ -250,14 +253,8 @@ static void show_custom()
 static void view_cb(lv_event_t *e)
 {
     s_show = (decltype(s_show))(intptr_t)lv_event_get_user_data(e);
-    if (s_link_done) {
-        session_settings().focus = s_show == SHOW_FOCUS;
-        session_settings_changed();
-        link_done();
-        return;
-    }
-    if (s_show != SHOW_ALL) { start_game(); return; }   // one player on the board: no seating
     ui_sound_click();
+    if (s_show != SHOW_ALL) { turn_page(); return; }   // one player on the board: no seating
     show_seats();
 }
 
@@ -289,7 +286,6 @@ static void view_picture(lv_obj_t *card, int show)
     part(box, w / 2 - 4, h - 10, 8, 8, 4, theme::text_dim());
 }
 
-static void view_page();
 static void seats_page();
 
 // Only on a board that isn't linked: linked boards show the players picked there.
@@ -334,6 +330,76 @@ static void view_page()
     }
 }
 
+// ---------------------------------------------------------------- one player: which way the board is turned
+
+static void turn_cb(lv_event_t *e)
+{
+    session_set_solo_turn((SoloTurn)(intptr_t)lv_event_get_user_data(e));
+    if (s_link_done) {
+        session_settings().focus = s_show == SHOW_FOCUS;
+        session_settings_changed();
+        link_done();
+        return;
+    }
+    if (s_players) { start_game(); return; }
+    ui_start_close();          // from Settings > Game
+    ui_menu_close();
+    ui_rebuild();
+    ui_sound_up();
+}
+
+// The board lying that way, with the game on it. The light edge is its top.
+static void turn_picture(lv_obj_t *card, SoloTurn turn, bool focus, int others)
+{
+    const bool up = turn == SoloTurn::Upright;
+    const int w = up ? 74 : 108, h = up ? 108 : 74, E = 5;       // E: the edge around the screen
+    lv_obj_t *box = part(card, 8 + (112 - w) / 2, (128 - h) / 2, w, h, 8, theme::light() ? lv_color_hex(0x707070) : lv_color_hex(0x3A4250));
+    const int sw = w - 2 * E, sh = h - 2 * E, strip = focus ? 15 : 0;
+    lv_obj_t *scr = part(box, E, E, sw, sh, 3, lv_color_black());
+    for (int i = 0; focus && i < others; i++) {
+        const int x0 = sw * i / others, x1 = sw * (i + 1) / others;
+        part(scr, x0 + 1, 1, LV_MAX(2, x1 - x0 - 2), strip - 2, theme::rad(2), theme::player((i + 1) % 8));
+    }
+    const lv_color_t c = theme::player(0);
+    lv_obj_t *t = part(scr, 1, strip + 1, sw - 2, sh - strip - 12, theme::rad(4), c);
+    person(t, (sw - 2) / 2, (sh - strip - 12) / 2, up ? 36 : focus ? 28 : 36, 0, theme::on(c));
+    part(scr, sw / 2 - 3, sh - 8, 6, 6, 3, theme::text_dim());
+    const lv_color_t mark = theme::accent();
+    if (up) part(box, w / 2 - 14, 0, 28, 3, 1, mark);
+    else part(box, turn == SoloTurn::Left ? 0 : w - 3, h / 2 - 14, 3, 28, 1, mark);
+}
+
+static void turn_page()
+{
+    s_at = AT_TURN;
+    lv_obj_t *p = page("How is it turned?");
+    static const char *const NAME[3] = {"Upright", "Turned left", "Turned right"};
+    static const char *const TEXT[3] = {"The top of the board is up", "The top of the board points left", "The top of the board points right"};
+    const bool focus = s_players ? s_show == SHOW_FOCUS : session_settings().focus && session_game().num_players() > 1;
+    const int others = (s_players ? s_players : session_game().num_players()) - 1;
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *b = theme::button(p, nullptr, 304, 128, turn_cb, (void *)(intptr_t)i);
+        lv_obj_set_pos(b, 8, 66 + i * 136);
+        lv_obj_set_style_pad_all(b, 0, 0);
+        lv_obj_set_style_border_width(b, 0, 0);
+        if (i == (int)session_solo_turn()) mark(b);
+        turn_picture(b, (SoloTurn)i, focus, others);
+        lv_obj_t *l = theme::label(b, NAME[i], &lv_font_montserrat_24, theme::text());
+        lv_obj_set_pos(l, 132, 28);
+        l = theme::label(b, TEXT[i], &lv_font_montserrat_14, theme::text_dim());
+        lv_obj_set_width(l, 160);
+        lv_obj_set_pos(l, 132, 62);
+    }
+}
+
+void ui_solo_turn_open()
+{
+    s_link_done = s_host_done = nullptr;
+    s_players = 0;
+    s_from_players = false;
+    turn_page();
+}
+
 // Skipped with one tile on this board: nothing to choose.
 static void show_seats()
 {
@@ -345,7 +411,8 @@ static void show_seats()
     if (s_whole) for (int i = 0; i < n; i++) s_shown[s_tiles++] = (uint8_t)i;
     if (!s_tiles) s_tiles = session_view_players(s_shown, n);
     if (s_tiles < 2) {
-        if (s_players) start_game();
+        if (s_whole) { s_show = SHOW_ALL; turn_page(); }
+        else if (s_players) start_game();
         else ui_start_close();
         return;
     }

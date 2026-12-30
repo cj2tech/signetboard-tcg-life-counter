@@ -125,12 +125,12 @@ static void badge_update(int pct)
     shown = reached;
     const bool on = reached && !s_charging;
     if (!on) {
-        if (s_badge) lv_obj_add_flag(s_badge, LV_OBJ_FLAG_HIDDEN);
+        if (s_badge && !lv_obj_has_flag(s_badge, LV_OBJ_FLAG_HIDDEN)) { lv_obj_add_flag(s_badge, LV_OBJ_FLAG_HIDDEN); ui_rot_dirty(s_badge); }
         return;
     }
     if (!s_badge) {
         // Part of the game screen, so menus and panels cover it; gone when that is rebuilt
-        s_badge = lv_obj_create(lv_scr_act());
+        s_badge = lv_obj_create(ui_game_base() ? ui_game_base() : lv_scr_act());
         lv_obj_add_event_cb(s_badge, [](lv_event_t *) { s_badge = nullptr; }, LV_EVENT_DELETE, nullptr);
         theme::plain(s_badge);
         lv_obj_clear_flag(s_badge, LV_OBJ_FLAG_CLICKABLE);
@@ -154,6 +154,7 @@ static void badge_update(int pct)
     const lv_point_t m = ui_menu_button_pos();
     lv_obj_align(s_badge, LV_ALIGN_TOP_LEFT, m.x - 31, m.y - 28);
     lv_obj_clear_flag(s_badge, LV_OBJ_FLAG_HIDDEN);
+    if (ui_game_base()) { lv_obj_update_layout(s_badge); ui_rot_dirty(s_badge); }   // once a second at most
 }
 
 // ---------------------------------------------------------------- once a second

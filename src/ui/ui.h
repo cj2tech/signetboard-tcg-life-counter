@@ -101,9 +101,12 @@ void ui_start_new(int life, bool commander);
 void ui_start_players(int players, int life, bool commander);   // straight to who sits where
 void ui_start_host(int life, bool commander, void (*done)());   // players and life of a game to host, then done()
 void ui_seating_open();                // only change the seating
+void ui_solo_turn_open();              // only which way the board is turned (Single and Focus)
 // Players picked for this linked board (in tile order): their seating, or Focus/Single for one of `players`.
 void ui_start_link(const uint8_t *who, const uint8_t *colors, int count, int players, void (*done)());
 bool ui_start_is_open();
 void ui_start_close();
 lv_point_t ui_menu_button_pos();
 bool ui_has_side_tiles();         // center of the round menu button (link badge)
+lv_obj_t *ui_game_base();         // horizontal solo view: holds the whole game screen, 480 x 320 (then ui_rot_dirty()
+                                  // after changes, and ui_menu_button_pos() is in there); nullptr = not turned

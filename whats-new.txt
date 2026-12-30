@@ -1,4 +1,2 @@
-Added: Auto dim in Settings > Device, off by default. The first tap only brings the light back
-Added: Support for an optional power button: press to lock and unlock the screen, hold 3 seconds for sleep
-Added: Auto lock, off by default, and a choice to unlock with the button, a tap or both
-Added: Settings for what shows after unlocking and how long after locking the board goes to sleep
+Added: Horizontal view for Single and Focus. Pick upright, turned left or turned right with the view, or later with Turn the board in Settings > Game
+Added: Tap a counter on a tile to change just that one. For commander damage, pick the opponent first

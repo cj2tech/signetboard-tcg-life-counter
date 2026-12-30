@@ -26,6 +26,9 @@ picks who goes first.
 
 - **Tap** the right half of a tile for +1 or the left half for -1. **Hold** for
   steps of 5.
+- **Tap a counter** on a tile to change just that one: a box with - and + opens on the
+  tile. It closes after 4 seconds, or when you tap beside it. For commander damage,
+  pick the opponent first.
 - The round **menu button** between the tiles opens the menu. After a change, an
   orange **undo** button appears near it with a countdown.
 - A player at 0 life, 10 poison, or 21 commander damage from one opponent is
@@ -83,6 +86,10 @@ Without a button, choose **Tap**.
 | Trio | Three players |
 | Quad | Four players |
 | All | The whole table |
+
+Single and Focus also ask how the board is turned: **Upright**, **Turned left** or **Turned
+right**. That turns the game screen and the player page; the menu stays upright. Change it
+later with **Turn the board** in **Settings > Game**.
 
 ### Turn tracker
 

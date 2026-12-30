@@ -14,7 +14,8 @@ static Settings s_set;
 static uint8_t  s_seating[MAX_PLAYERS + 1];   // per number of tiles
 static DimSettings s_dim;
 static LockSettings s_lock;
-static bool     s_dirty_game = false, s_dirty_set = false, s_dirty_seats = false, s_dirty_dim = false, s_dirty_lock = false;
+static uint8_t  s_solo;                       // a SoloTurn
+static bool     s_dirty_game = false, s_dirty_set = false, s_dirty_seats = false, s_dirty_dim = false, s_dirty_lock = false, s_dirty_solo = false;
 static uint32_t s_last_change = 0;
 
 static void default_settings()
@@ -60,6 +61,7 @@ void session_init()
     if (!storage_load("seats", s_seating, sizeof(s_seating))) memset(s_seating, 0, sizeof(s_seating));
     if (!storage_load("dim", &s_dim, sizeof(s_dim))) s_dim = {};
     if (!storage_load("lock", &s_lock, sizeof(s_lock))) s_lock = {};
+    if (!storage_load("solo", &s_solo, sizeof(s_solo)) || s_solo > (uint8_t)SoloTurn::Right) s_solo = 0;
 
     bool ok = storage_load("state", &s_game.raw_state(), sizeof(State)) &&
               storage_load("hist", &s_game.raw_history(), sizeof(History)) && s_game.valid();
@@ -155,6 +157,16 @@ void session_button_seen()
     if (s_lock.seen) return;
     s_lock.seen = 1;
     s_dirty_lock = true;
+    s_last_change = storage_millis();
+}
+
+SoloTurn session_solo_turn() { return (SoloTurn)s_solo; }
+
+void session_set_solo_turn(SoloTurn t)
+{
+    if (s_solo == (uint8_t)t) return;
+    s_solo = (uint8_t)t;
+    s_dirty_solo = true;
     s_last_change = storage_millis();
 }
 
@@ -262,6 +274,10 @@ void session_save_now()
         storage_save("lock", &s_lock, sizeof(s_lock));
         s_dirty_lock = false;
     }
+    if (s_dirty_solo) {
+        storage_save("solo", &s_solo, sizeof(s_solo));
+        s_dirty_solo = false;
+    }
 }
 
 // Leaves the table, erases the saved game and settings, and restarts: the
@@ -269,7 +285,7 @@ void session_save_now()
 void session_factory_reset()
 {
     link_stop();
-    s_dirty_game = s_dirty_set = s_dirty_seats = s_dirty_dim = s_dirty_lock = false;   // nothing may be saved again on the way out
+    s_dirty_game = s_dirty_set = s_dirty_seats = s_dirty_dim = s_dirty_lock = s_dirty_solo = false;   // nothing may be saved again on the way out
     storage_erase();
     storage_restart();
 }

@@ -12,6 +12,7 @@ Tap the menu button, then **Settings**. The tabs are along the bottom.
 | End game | Clears the game and goes to the [title page](Playing-a-Game#title-page). On a [host](Linking-Boards), it ends on every linked board |
 | View | How many players this board shows ([views](Playing-a-Game)) |
 | This device is | The player this board belongs to |
+| Turn the board | Single and Focus: upright, or turned to the left or right |
 | Change seating | Who sits where. The game goes on. Not shown with one tile |
 | Starting life total | 20, 30, 40, or any number up to 999, for the next new game |
 | Players | 1 to 8. Tap a number to start a new game with that many players |

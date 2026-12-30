@@ -71,6 +71,12 @@ void session_set_auto_lock(int mins);    // 0 = never
 void session_set_unlock_with(UnlockWith w);
 void session_button_seen();
 
+// The game screen when it shows one player (Single, Focus): upright, or for a board
+// lying on its side. Also saved apart from Settings.
+enum class SoloTurn : uint8_t { Upright, Left, Right };   // the way the board is turned
+SoloTurn session_solo_turn();
+void session_set_solo_turn(SoloTurn t);
+
 // Players this board shows in its view, in seat order (Single: 1, Duo: 2, ...). Returns the count.
 // players: as if the game had that many (0 = as many as it has).
 int  session_view_players(uint8_t *out, int players = 0);

@@ -19,7 +19,7 @@ static lv_obj_t *s_fmt_btns[4], *s_cmd_sw, *s_custom;
 static lv_obj_t *s_local_dd, *s_opp_dd, *s_opp_row;
 static lv_obj_t *s_bat_lbl, *s_bat_fill;   // Device tab: battery bar
 static lv_timer_t *s_bat_timer;
-static lv_obj_t *s_seat_btn;
+static lv_obj_t *s_seat_btn, *s_solo_btn;
 static uint8_t   s_pending_format;
 static uint8_t   s_pending_players;
 static int16_t   s_pending_life;
@@ -349,6 +349,8 @@ static void end_cb(lv_event_t *)
                      : link_is_client() ? "This board leaves the table. The others keep playing." : "The current game is lost.", 3);
 }
 
+static void solo_turn_cb(lv_event_t *) { ui_sound_click(); ui_solo_turn_open(); }   // Single and Focus
+
 static void refresh_view_rows()
 {
     const Settings &st = session_settings();
@@ -356,8 +358,11 @@ static void refresh_view_rows()
     fill_player_dropdown(s_local_dd, st.local_player);
     fill_player_dropdown(s_opp_dd, st.opponent);
     uint8_t shown[MAX_PLAYERS];
-    if (session_view_players(shown) > 1) lv_obj_clear_flag(s_seat_btn, LV_OBJ_FLAG_HIDDEN);
+    const bool solo = session_view_players(shown) <= 1;
+    if (!solo) lv_obj_clear_flag(s_seat_btn, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(s_seat_btn, LV_OBJ_FLAG_HIDDEN);   // one tile: nothing to choose
+    if (solo) lv_obj_clear_flag(s_solo_btn, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(s_solo_btn, LV_OBJ_FLAG_HIDDEN);
     if (v == ViewMode::Double) lv_obj_clear_flag(s_opp_row, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(s_opp_row, LV_OBJ_FLAG_HIDDEN);
 }
@@ -373,6 +378,7 @@ static void view_cb(lv_event_t *e)
     ui_rebuild();
     refresh_view_rows();
     ui_sound_click();
+    if (VIEW_OF_BTN[b] == (uint8_t)ViewMode::Single) ui_solo_turn_open();
 }
 
 static void local_cb(lv_event_t *e)
@@ -454,6 +460,7 @@ static void build_game_tab(lv_obj_t *tab)
     theme::label(s_opp_row, "Opponent", &lv_font_montserrat_16, theme::text());
     s_opp_dd = player_dropdown(s_opp_row, opp_cb);
 
+    s_solo_btn = theme::button(tab, "Turn the board", lv_pct(100), 48, solo_turn_cb, nullptr);
     s_seat_btn = theme::button(tab, "Change seating", lv_pct(100), 48, seating_cb, nullptr);
 
     tab = section(page, "STARTING LIFE TOTAL");
