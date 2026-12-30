@@ -213,7 +213,7 @@ With that being said, I still want to give a shout-out to some other awesome pro
 
 6. **[Didget](https://didgetsthings.com/)** — 🔒 Closed Source (Commercial Product)
 
-   Another cool take on MTG companion devices. It seems to be going for more of an all-in-one approach. I initially hesitated to include a closed-source project, but there's some genuinely cool work here. The developer has also open-sourced **[The Gathering](https://github.com/r0773nluck/the-gathering)**, a communication protocol designed for devices in this space, which I think deserves recognition.
+   Another cool take on MTG companion devices. It seems to be going for more of an all-in-one approach. I initially hesitated to include a closed-source project, but there's some genuinely cool work here. The developer has also open-sourced **[The Gathering](https://github.com/r0773nluck/the-gathering)** (🟢 Open Source), a communication protocol designed for devices in this space, which I think deserves recognition.
 
 7. **[The Soul Dial](https://souldial.net/)** — 🔒 Closed Source (Commercial Product)
 
