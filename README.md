@@ -199,7 +199,7 @@ With that being said, I still want to give a shout-out to some other awesome pro
 
    A really cool project with a focus on token management. Definitely worth checking out.
 
-3. **[Mr. E's Life Counter](https://www.mrexaggeration.com/projects/)** — 🟢 Open Source
+3. **[Mr. E's Life Counter](https://www.mrexaggeration.com/projects/)** — 🔒 Closed Source (Free to Use)
 
    Another interesting project that's starting to find its footing. I'd love to see where this one goes.
 
