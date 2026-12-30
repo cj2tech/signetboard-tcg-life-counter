@@ -6,6 +6,7 @@
   <a href="#build-and-upload">Build and Upload</a> •
   <a href="#running-the-simulator">Simulator</a> •
   <a href="#3d-models">3D Models</a> •
+  <a href="#inspiration--acknowledgements">Inspiration</a> •
   <a href="#license-and-credit">License</a> •
   <a href="https://github.com/cj2tech/signetboard-tcg-life-counter/wiki"><b>Wiki</b></a>
 </p>
@@ -179,6 +180,50 @@ A slim case for the bare board, with every port and button within reach. The fil
 - You also need four M2 x 8 socket head screws. They thread straight into the plastic.
 
 It has no room for a battery or speaker inside.
+
+## Inspiration & Acknowledgements
+
+I wont pretend there aren't other life counter projects out there. There are tons of them, and I've tried quite a few. While SignetBoard was developed from the ground up, with no code copied from or directly referenced from other projects, I won't pretend the broader community hasn't influenced my interest in this space.
+
+There are a lot of cool ideas and features out there, but I haven't found one project that brings everything together in quite the way I envisioned. So, I decided to build what I would consider my ideal device.
+
+With that being said, I still want to give a shout-out to some other awesome projects built around the same general concept. These are projects I've come across, followed, or simply thought were worth highlighting.
+
+### Projects Worth Checking Out
+
+1. **[Mault](https://github.com/maultxyz/mault)** — 🟢 Open Source
+
+   Honestly, this is the project that introduced me to the ESP32 and got me excited about its potential. It's a big part of what got me interested in building something like this in the first place. There's some really cool stuff happening over there.
+
+2. **[CYD MTG Table Companion](https://github.com/jknpj/MTG-Table-Companion-ESP32-CYD)** — 🟢 Open Source
+
+   A really cool project with a focus on token management. Definitely worth checking out.
+
+3. **[Mr. E's Life Counter](https://www.mrexaggeration.com/projects/)** — 🟢 Open Source
+
+   Another interesting project that's starting to find its footing. I'd love to see where this one goes.
+
+4. **[Knobby Life Counter](https://github.com/knobby-mtg/knobby-mtg-life-counter)** — 🟢 Open Source
+
+   Some really cool hardware and software choices here. Definitely a unique take on an MTG life counter.
+
+5. **[Orbe](https://codeberg.org/deimian86/orbe_app)** — 🟢 Open Source
+
+   A really impressive feature set, with functionality both on and off the device. The OBS integration is an especially cool concept.
+
+6. **[Didget](https://didgetsthings.com/)** — 🔒 Closed Source
+
+   Another cool take on MTG companion devices. It seems to be going for more of an all-in-one approach. I initially hesitated to include a closed-source project, but there's some genuinely cool work here. The developer has also open-sourced **[The Gathering](https://github.com/r0773nluck/the-gathering)**, a communication protocol designed for devices in this space, which I think deserves recognition.
+
+7. **[The Soul Dial](https://souldial.net/)** — 🔒 Closed Source
+
+   A premium life counter device with polished hardware and software. Another great example of what's possible in this space.
+
+---
+
+This is a pretty niche corner of the MTG community, but it's awesome seeing how many different people are approaching the same idea. If you're working on something similar, keep at it. I'd love to see what you're building!
+
+---
 
 ## License and credit
 
