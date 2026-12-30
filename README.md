@@ -36,7 +36,7 @@ to eight boards into one game.
 - **Undo and full history** for every change
 - **Turn tracker** with a timer and an optional time alert
 - **Tools:** 3D dice and coins, planar die, calculator, floating mana, and "who goes first?"
-- **Linked boards** over ESP-NOW, with no Wi-Fi network needed
+- **Linked boards** over ESP-NOW, with no Wi-Fi network needed ([compatible versions](https://github.com/cj2tech/signetboard-tcg-life-counter/wiki/Linking-Boards#compatible-versions))
 - **19 themes**, each with its own colors, numbers and sounds
 - **Updates** from GitHub over Wi-Fi, or straight from another board
 - **Battery level** with low-battery warnings
