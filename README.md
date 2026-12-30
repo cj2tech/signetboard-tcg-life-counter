@@ -183,7 +183,7 @@ It has no room for a battery or speaker inside.
 
 ## Inspiration & Acknowledgements
 
-I wont pretend there aren't other life counter projects out there. There are tons of them, and I've tried quite a few. While SignetBoard was developed from the ground up, with no code copied from or directly referenced from other projects, I won't pretend the broader community hasn't influenced my interest in this space.
+I won't pretend there aren't other life counter projects out there. There are tons of them, and I've tried quite a few. While SignetBoard was developed from the ground up, with no code copied from or directly referenced from other projects, I won't pretend the broader community hasn't influenced my interest in this space.
 
 There are a lot of cool ideas and features out there, but I haven't found one project that brings everything together in quite the way I envisioned. So, I decided to build what I would consider my ideal device.
 
