@@ -57,17 +57,21 @@ as small badges on the tile. A crown next to the name marks the monarch.
 
 ## Changing a counter
 
+There are two ways:
+
+- **Tap the player's name** to open their [player panel](Player-Panel#counters). The **Counters**
+  tab has every counter, so this is also how to add one the player doesn't have yet.
+- **Tap a counter** on the tile to change just that one, without leaving the game screen.
+
 ![Changing energy on a tile, with four players and with two](images/counter-popup.png)
 
-Tap a counter on a tile to change just that one, without leaving the game screen. A box opens
-over that tile, facing its player:
+Tapping a counter opens a box over that tile, facing its player:
 
 - Tap **-** or **+** to change it by 1, or hold for steps of 5. Commander tax goes by 2.
 - The box closes after 4 seconds without a tap, or when you tap beside it.
 - The other tiles keep working while it is open.
 
-A counter only shows once it is above 0. To add a new one, tap the player's **name** and open
-the [Counters tab](Player-Panel#counters).
+A counter only shows on the tile once it is above 0.
 
 ### Commander damage
 
