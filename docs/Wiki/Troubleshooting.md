@@ -35,10 +35,10 @@ The firmware is made for the board in [[Getting Started]]. Others need changes t
 
 **A tap did the wrong thing.** Tap the orange undo button, or open **Tools > History**.
 
-**A player shows a skull.** They are out: 0 life, 10 poison, or 21 commander damage from
-one opponent. Undo or **+** brings them back.
+**A player shows a skull.** They are out: 0 life, 10 poison (15 or 20 for a team), or 21 commander
+damage from one opponent. Undo or **+** brings them back.
 
-**There is no commander damage.** Turn it on in **Settings > Game** and start a new game.
+**There is no commander damage.** Choose the **Commander** game mode and start a new game.
 
 **There is no sound.** The board needs a speaker. Then check **Button sounds** and the
 volume in **Settings > Device**.
@@ -46,7 +46,8 @@ volume in **Settings > Device**.
 ## Linking
 
 **The other board does not find the game.** Check that Sync is on for both boards, that the
-host shows its table code, and that both run the same version. Then move them closer.
+host shows its table code, and that their versions
+[can link](Linking-Boards#compatible-versions). Then move them closer.
 
 **It says "Host lost".** Turn the host back on, or choose **Host it here** in
 **Settings > Sync** on another board.

@@ -3,11 +3,13 @@ Wi-Fi network is needed. A change on one board shows on all of them.
 
 ![The Sync tab, the lobby, joining a game, and waiting for the host](images/link-boards.png)
 
+> Boards need versions that can link. See [Compatible versions](#compatible-versions).
+
 ## Start a linked game
 
 1. On **one** board, tap **Sync Play** on the title page or open **Settings > Sync**, and
-   choose **Host new game**. Pick the number of players, the starting life and which players
-   sit at it. The board then shows a two-digit table code.
+   choose **Host new game**. Pick the game mode, the number of players, the starting life and
+   which players sit at it. The board then shows a two-digit table code.
 2. On **each other** board, do the same but choose **Join a game**. Tap that code and pick
    its players.
 3. On the host, press **Start game**. Every board starts the game and picks who goes first.
@@ -21,7 +23,7 @@ To link boards in the middle of a game, choose **Host this game** instead. It ke
 | Share players out | Splits the players evenly between the boards |
 | Focus mode | One player, with the others' life totals above |
 | No players | Shows the whole table, like a center screen |
-| Pick players | This board shows the ones you tap, up to four. **Next** asks how they sit, or Focus or Single for one player |
+| Pick players | This board shows the ones you tap, up to four. **Next** asks how they sit, or Focus or Solo for one player |
 
 You can change this later in **Settings > Sync**.
 
@@ -33,9 +35,17 @@ on yours.
 ## During the game
 
 - **Who goes first?** plays on every board at once, whichever board starts it.
+- [Planechase](Playing-a-Game#planechase) has one plane for the whole table. Any board can roll or
+  planeswalk.
+- [Bounty](Playing-a-Game#bounty) has one bounty for the whole table. Any board can claim it.
+- In [Kingdoms](Playing-a-Game#kingdoms) with secret roles, each board only shows the roles of its own
+  players. The game starts once everyone has looked, or when someone taps **Start now**.
+- [Archenemy](Playing-a-Game#archenemy) has one scheme deck for the whole table. Any board can set
+  or abandon a scheme.
 - Undo takes back a change made on **your** board, not someone else's.
 - A board that restarts links to its table by itself. Tap **Resume** to go back to the game.
-- To play again with the same boards, tap **New game** in **Settings > Sync** on the host.
+- To play again with the same boards, tap **New game** in **Settings > Sync** on the host. It
+  plays the game mode picked in **Settings > Game**.
 - **End game** in **Settings > Game** ends the game on every board when the host taps it. On
   another board, only that board leaves.
 - To stop, open **Settings > Sync** and choose **Leave table** or **Stop hosting**.
@@ -51,3 +61,15 @@ the other boards find it by themselves.
 A board has one radio for both. The table uses the channel of the host's Wi-Fi, so a joined
 board can only stay on Wi-Fi if it uses the same network. Otherwise its Wi-Fi pauses and
 comes back when it leaves the table. The game is not affected.
+
+## Compatible versions
+
+Boards can only link with a version from the same row. **Settings > Update** shows the version.
+
+| Versions | Link with |
+|---|---|
+| 01.37.11 and newer | Each other. Later versions should stay compatible |
+| 01.27.01 to 01.36.00 | Each other, but not with 01.37.11 or newer |
+
+01.37.11 added the game modes, which changed how boards share a game. The same version on every
+board is still best, so that all of them have the same features. See [[Updating]].

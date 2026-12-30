@@ -800,6 +800,8 @@ static void stop_anim()
     if (s_anim) { lv_timer_del(s_anim); s_anim = nullptr; }
 }
 
+static void (*s_landed)(int face);   // Planechase page
+
 static void anim_cb(lv_timer_t *)
 {
     uint32_t t = lv_tick_get() - s_start;
@@ -811,6 +813,7 @@ static void anim_cb(lv_timer_t *)
             lv_obj_invalidate(s_area);
             show_text();
             if (s_kind == K_DICE) ui_sound_up();   // the coin sound has its own landing
+            if (s_landed) s_landed(s_final[0]);
         }
         if (s_over) stop_anim();
         else if (t >= (uint32_t)(anim_ms() + SET_PAUSE_MS)) begin_set(s_set + 1);
@@ -1122,9 +1125,9 @@ static lv_obj_t *count_button(lv_obj_t *parent, const char *txt, int d)
     return b;
 }
 
-static void build_dice(lv_obj_t *tab)
+// The box the dice roll in, with the result under them.
+static lv_obj_t *build_result(lv_obj_t *tab)
 {
-    // Result
     lv_obj_t *res = lv_obj_create(tab);
     theme::plain(res);
     lv_obj_set_size(res, lv_pct(100), 190);
@@ -1173,6 +1176,12 @@ static void build_dice(lv_obj_t *tab)
     lv_label_set_long_mode(s_sub, LV_LABEL_LONG_DOT);
     lv_obj_set_style_max_width(s_sub, 280, 0);
     lv_obj_set_style_text_align(s_sub, LV_TEXT_ALIGN_CENTER, 0);
+    return res;
+}
+
+static void build_dice(lv_obj_t *tab)
+{
+    build_result(tab);
     preview();
 
     // Dice: D2 D4 D6 D8 over D10 D12 D20 and the planar die
@@ -1535,6 +1544,35 @@ static void build_calc(lv_obj_t *tab)
 
 void ui_dice_build(lv_obj_t *tab) { build_dice(tab); }
 void ui_calc_build(lv_obj_t *tab) { build_calc(tab); }
+
+// The same planar die on the Planechase page. The roll costs the same mana as on the Dice screen.
+static struct { Kind kind; uint8_t sides, num; bool planar; } s_before;   // what was picked on the Dice screen
+
+int ui_planar_cost() { plane_new_turn(); return s_plane_rolls; }
+void ui_planar_reset() { s_plane_rolls = 0; }
+
+void ui_planar_roll(lv_obj_t *parent, void (*done)(int face))
+{
+    s_before = {s_kind, s_sides, s_num, s_planar};
+    lv_obj_t *res = build_result(parent);
+    lv_obj_set_style_bg_color(res, theme::surface(), 0);
+    lv_obj_set_width(res, 304);
+    lv_obj_center(res);
+    s_planar = true;
+    s_sides = 6;
+    s_num = 1;
+    plane_new_turn();
+    if (s_plane_rolls < 99) s_plane_rolls++;
+    start(K_DICE, 1);
+    s_landed = done;
+}
+
+void ui_planar_close()
+{
+    ui_tools_close();
+    s_landed = nullptr;
+    s_kind = s_before.kind; s_sides = s_before.sides; s_num = s_before.num; s_planar = s_before.planar;
+}
 
 void ui_tools_close()
 {

@@ -2,6 +2,7 @@
 // Life counter screens. All functions must run in LVGL context
 // (event callbacks, LVGL timers, or between screen_lock()/screen_unlock()).
 #include <lvgl.h>
+#include "../game/game.h"
 
 void ui_init();                        // builds the game screen from the saved session
 void ui_touch_ready();                 // once, when the touch panel has been started
@@ -22,10 +23,12 @@ void ui_player_panel_open(int player, int rot_deg);
 void ui_player_panel_open_dungeon(int player, int rot_deg);   // the dungeon screen (initiative button)
 void ui_player_panel_refresh();        // no-op if closed
 void ui_player_panel_close();
+void ui_player_panel_tick();           // its "Hold to see your role"
 void ui_apply_theme();                 // Settings::theme -> colors + LVGL theme (then ui_rebuild)
 void ui_menu_open(int tab = 0);         // tab: index of the tab to show
 void ui_menu_close();
-void ui_menu_cover();                  // after a rebuild: no drawing of the game under the open menu
+void ui_menu_cover();                  // after a rebuild: no drawing of the game under the open menu (or plane page)
+void ui_menu_uncover();                // the plane page closed
 void ui_dice_build(lv_obj_t *tab);     // Menu > Dice: dice and coin flip
 void ui_calc_build(lv_obj_t *tab);     // Menu > Calculator: sums applied to players
 void ui_tools_close();
@@ -41,10 +44,36 @@ void ui_rot_dirty(lv_obj_t *obj_inside);   // re-draws just that object's area
 void ui_rot_turn(lv_obj_t *obj_inside, int rot_deg);   // a view made with 180: turns it to 0 or 180
 void ui_rot_only(lv_obj_t *obj_inside);    // only re-draw this view (others are covered); nullptr = all
 void ui_rebuild_async();               // ui_rebuild() after the current event finishes
+bool ui_match_end();                    // best of 3: "End game" asks who won; false if there is no match
+bool ui_match_is_open();               // one of its questions is on the screen
 // "Who goes first" on the game screen, and on every linked board
 void ui_pick_first_player();
 void ui_pick_from_link();              // LINK_EV_PICK: the table picks
 bool ui_pick_is_open();
+
+// Planechase, Bounty and Archenemy (planes.cpp)
+void ui_planes_open();                 // the plane everyone is on, the bounty that is up, the schemes
+void ui_planes_close();
+void ui_planes_refresh();              // the game changed; no-op if closed
+void ui_planes_tick();                 // says so when the table moved to another plane, or a new bounty is up
+bool ui_planes_is_open();
+void ui_scheme_sets_open(void (*done)());
+void ui_plane_sets_open(void (*done)());   // which cards are in the deck of the next game
+// Kingdoms (kingdom.cpp)
+void ui_kingdom_tick();                // opens and closes its pages: the roles, the King's fall, the end
+void ui_kingdom_close();
+bool ui_kingdom_is_open();
+bool ui_kingdom_covers();              // and nothing of the game is in view
+bool ui_role_ours(int player);         // this board may show their secret role
+const char *ui_role_icon(game::Role r);   // for font_role_*
+lv_color_t  ui_role_color(game::Role r);
+bool ui_out_settled();                 // everyone who is out has been shown to be, with the red flash
+void ui_undo_show();                   // the undo button on the game screen comes up
+// The planar die from the Dice screen, in a box of its own on parent; done(face) when it has landed.
+int  ui_planar_cost();                 // mana for the next roll this turn
+void ui_planar_reset();                // free again
+void ui_planar_roll(lv_obj_t *parent, void (*done)(int face));
+void ui_planar_close();                // before the box is deleted
 
 // Link boards (link_screen.cpp)
 void ui_link_init();                   // resumes a saved link; runs the link every 20 ms
@@ -97,11 +126,40 @@ bool ui_game_in_progress();            // something to resume or lose
 void ui_end_game();                    // clears the game, leaves the table (a host ends it for everyone), title page
 
 // Starting a game (start_screen.cpp): how many players, starting life, who sits where, then who goes first
-void ui_start_new(int life, bool commander);
-void ui_start_players(int players, int life, bool commander);   // straight to who sits where
-void ui_start_host(int life, bool commander, void (*done)());   // players and life of a game to host, then done()
-void ui_seating_open();                // only change the seating
-void ui_solo_turn_open();              // only which way the board is turned (Single and Focus)
+void ui_start_new(bool ask_mode = false);   // asks for the players and on, with the mode in session_setup() or after asking for it
+void ui_start_players(int players, const game::Setup &su);   // straight to who sits where
+void ui_start_host(void (*done)());    // mode, players and life of a game to host, then done()
+void ui_arch_open(void (*done)());     // only picks the archenemy there
+void ui_mode_open(void (*done)());     // only picks the mode in session_setup(), then done()
+const char *ui_mode_name(const game::Setup &su);
+
+// Rows of a settings page (menu.cpp)
+lv_obj_t *ui_row(lv_obj_t *parent, int h);
+lv_obj_t *ui_dropdown(lv_obj_t *parent, int w, lv_event_cb_t cb);
+lv_obj_t *ui_switch_row(lv_obj_t *tab, const char *text, bool on, lv_event_cb_t cb, int user);
+// The options of the modes (mode_options.cpp). Say what they are for first.
+struct ModeOptions {
+    game::Setup *su;                       // what they change
+    bool new_game;                         // New Game's page, else Settings > Game
+    void (*again)();                       // builds the page again, after the event
+    void (*match)(bool on);                // best of 3 was switched, or nullptr
+    void (*life)(int16_t *life, const char *title);   // picks any number
+    void (*hits)(bool on);                 // commander damage also lowers life
+    bool hits_now;
+};
+void ui_options_use(const ModeOptions &o);
+void ui_options_sides(lv_obj_t *box);      // Custom: free for all or teams
+void ui_options_team_size(lv_obj_t *box);  // teams of two or three
+void ui_options_custom(lv_obj_t *parent);  // Custom: a box for each option, open while it is on
+void ui_options_show_opened();             // scrolls to the one just switched on
+void ui_options_arch(lv_obj_t *box);
+void ui_options_roles(lv_obj_t *box);
+void ui_options_planes(lv_obj_t *box);
+void ui_options_schemes(lv_obj_t *box);
+const char *ui_side_name(int player);   // whose turn or scheme it is: the player, or "Players 1 & 2" for a team, "the others" against an archenemy
+const char *ui_mode_text(const game::Setup &su);    // what it is, in a few words
+void ui_view_open(void (*changed)());  // what this board shows: the view, whose it is, seating or how it is turned
+const char *ui_view_name();            // "Solo", "Duo", ...
 // Players picked for this linked board (in tile order): their seating, or Focus/Single for one of `players`.
 void ui_start_link(const uint8_t *who, const uint8_t *colors, int count, int players, void (*done)());
 bool ui_start_is_open();

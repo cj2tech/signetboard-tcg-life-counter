@@ -6,14 +6,16 @@ The board always starts here, also after it was switched off:
 
 - **Resume** goes back to the game in progress. It shows the number of players, the
   game type and the turn.
-- **New Game** asks how many players, the starting life, what to show and who sits where.
-- **Start 20 Life** is for two players, and **Start 40 Life** is a Commander game for
-  four. Both only ask what to show and who sits where.
+- **New Game** asks for the game mode, how many players, the starting life, what to show and
+  who sits where.
+- **Quick Play** has two buttons. **Standard** is a best of 3 for two players with 20 life,
+  and **Commander** is a game for four with 40 life. Both only ask what to show and who
+  sits where.
 - **Sync Play** turns Sync on and opens it, to link boards.
 - **Settings** opens the menu.
 
 **What to show?** sets the view: **Party** is the whole table, **Focus** is your player
-with the others' life totals above, and **Single** is only your player. Focus and Single
+with the others' life totals above, and **Solo** is only your player. Focus and Solo
 skip the next question.
 
 **Who sits where?** shows a picture of each way to place the players: across from each
@@ -31,8 +33,161 @@ picks who goes first.
   pick the opponent first.
 - The round **menu button** between the tiles opens the menu. After a change, an
   orange **undo** button appears near it with a countdown.
-- A player at 0 life, 10 poison, or 21 commander damage from one opponent is
+- A player at 0 life, 10 poison (15 or 20 for a team), or 21 commander damage from one opponent is
   out, and a skull replaces the life total. Undo or + brings them back.
+
+## Best of 3
+
+A match for two players in **Standard**. Turn it on under the starting life of a new game, or in
+**Settings > Game**, where it also works for the game that is on.
+
+- Dots next to each name show the games won.
+- When a player is out, the board asks who won. **Keep playing** goes back to the game.
+- The loser picks who goes first in the next game. After a draw, whoever chose last chooses
+  again.
+- The first to win two games wins the match. A draw does not count for either player.
+- **Change the result** takes back a wrong answer.
+- To concede, tap **End game** in **Settings > Game** and pick the winner. **End match** stops
+  the whole match.
+- **Reset life** starts the current game over and keeps the score.
+
+On linked boards the question shows on every board, and the first answer counts.
+
+## Two-Headed Giant
+
+Two teams that share their life total. There are two modes, **2HG Standard** and **2HG Commander**
+with commander damage. Pick one in **Settings > Game** or in a new game, then teams of two or three
+(Three-Headed Giant, 3HG) and who plays together.
+
+| | Life | Out at poison |
+|---|---|---|
+| 2HG Standard | 30 | 15 |
+| 3HG Standard | 45 | 20 |
+| 2HG Commander | 60 | 15 |
+| 3HG Commander | 75 | 20 |
+
+- Teammates keep their own tile, in one color per team. A change to the life total, poison or
+  commander damage of one shows on the whole team.
+- Any other starting life works too.
+- The whole team is out at 0 life, at the poison above, or at 21 damage from one commander.
+- Teammates take their turn together, so all their tiles are lit and any of them can pass the turn.
+- Counters, monarch, initiative and dungeons stay with each player.
+- With [bounties](#bounty), **Claim** asks which teammate gets the reward.
+- The team that goes first skips the draw of its first turn.
+
+## Kingdoms
+
+A Commander game with roles for five or six players. Pick it in **Settings > Game** or in a new game.
+
+| Role | How they win |
+|---|---|
+| King | Is the last one standing, alone or with the Knight |
+| Knight | The King and the Knight are the last ones standing |
+| Bandits (two) | The King is out |
+| Assassin | Is the last one standing |
+| Usurper (six players) | Deals the final blow to the King and becomes the new King |
+
+- The King starts at 50 life and goes first, the others start at 40. Both can be changed, and
+  commander damage can be switched off.
+- **Secret** roles: the board says who to pass it to. That player taps to see their role, then hides
+  it again. Once everyone has looked, the board names the King.
+- **Public** roles: every tile shows its role.
+- Forgot yours? Tap your name bar and hold **Hold to see your role**.
+- When the King is out in a game with six players, the board asks if the Usurper dealt the final
+  blow. If so, they become the King at 50 life, and the old King goes on as the Usurper with
+  1 life. **Keep playing** goes back to the game.
+- A player who is out keeps their role a secret. When the game is over, the board shows who won
+  and every role.
+- Each new game and each **Reset life** deals new roles.
+
+On linked boards, each board only shows the secret roles of its own players.
+
+## Planechase
+
+Pick **Planechase** as the game mode, for one to eight players. It starts at 40 life with commander
+damage, or at 20 without.
+
+- The board has the text of 151 plane and phenomenon cards. **Plane card sets** picks which
+  ones are in the deck of the next game.
+- The deck is shuffled for every new game, and one deck is shared by the whole table.
+- The round **plane button** next to the menu button opens the plane everyone is on.
+- **Roll planar die** rolls the same die as **Tools > Dice** and shows what the roll
+  costs. The planeswalker symbol moves the table to the next plane by itself.
+- **Planeswalk** moves on without a roll.
+- Cards that reveal planes or put two in play, such as Spatial Merging, get their own button.
+- The **undo** button at the top takes back the last planeswalk.
+
+Linked boards share the same plane, and each board says so when the table moves.
+
+## Bounty
+
+Pick **Bounty** as the game mode, for one to eight players. It starts at 40 life with commander
+damage, or at 20 without.
+
+- The 12 bounties are shuffled for every new game, and the whole table shares one at a time.
+- The first one shows up on the starting player's third turn. The **cowboy button** next to the
+  menu button opens it, and the number on it is the reward level.
+- Each turn it stays unclaimed, the reward goes up: 1 Treasure, 2 Treasures, 2 Treasures or a
+  card, then 2 Treasures and a card.
+- **Claim** gives it to the player whose turn it is. The next bounty shows up next turn.
+- After a claim, the page lists how many bounties each player has claimed.
+- With the turn tracker off, tap **Unclaimed** to raise the reward, and **Claim** asks who.
+
+Linked boards share the same bounty, and the first claim counts.
+
+## Archenemy
+
+Pick **Archenemy** as the game mode, for three to eight players. There are two ways to play:
+
+- **One player** is the archenemy, with schemes and extra life, against all the others. A new game
+  asks who it is, or picks at random.
+- **Everyone** is an archenemy, on their own turn and for themselves: a **Supervillain Rumble**.
+  Everyone starts at 40 life.
+
+With one archenemy:
+
+- They start at 60 life, and the others share 60: a change shows on all their tiles. With
+  **Commander damage** off, it is 40 against 20 each. Both totals can be changed in
+  **Settings > Game**.
+- The archenemy goes first and has the symbol next to their name. The others then take one turn
+  together, and any of them can pass it.
+- Poison, commander damage and counters stay with each player. A player with 10 poison or 21 damage
+  from one commander is out alone, and the others play on.
+
+The schemes:
+
+- The board has the text of 102 schemes. **Scheme card sets** picks which ones are in the deck of
+  the next game.
+- The deck is shuffled for every new game, and one deck is shared by the whole table.
+- A new scheme shows up as each turn begins, for the player whose turn it is, or only on
+  the archenemy's turns. The round
+  **Archenemy button** next to the menu button opens it.
+- Ongoing schemes stay in a list with their player's color. Tap one to read it, and **Abandon** when
+  the card says so. A player who is out takes theirs along.
+- **Set another in motion** is for cards that ask for it.
+- With the turn tracker off, tap **Next scheme**. In a Supervillain Rumble it asks whose turn it is.
+
+Linked boards share the same schemes, and each board says so when a new one is up.
+
+## Custom
+
+Mix the options of the other modes. First pick **Free for all** or **Teams** (of two or three, as in
+Two-Headed Giant), then switch on what you want with it. Each one opens its own options under its
+switch while it is on:
+
+- **Commander damage**: whether it also lowers life.
+- **Death from Poison**: off, 10, 15 or 20. Off still counts poison, but nobody loses to it.
+- **Planechase**: which plane cards are in the deck.
+- **Archenemy**: **One player** or **Everyone**, the archenemy's life, the team's life, and which scheme cards are in the
+  deck. With one or two players, and in Teams, everyone has schemes.
+- **Bounty**
+- **Kingdoms**: secret or public roles, for five or six players. Only in Free for all.
+- **Best of 3**: for two players, only in Free for all.
+
+Kingdoms can't go with Archenemy or Best of 3: switching one on switches the other off.
+
+One round button opens the plane, the bounty and the schemes, with a tab for each. The board remembers
+your last custom game.
 
 ## Player panel
 
@@ -54,13 +209,15 @@ tap its **+** for +1, and hold for steps of 5.
 - **Calculator:** work out a number, pick players, then apply it as damage,
   healing, commander damage or poison.
 - **Dice:** tap a die to roll it. To roll up to 20, set the count and press
-  **Roll**. The D2 is a coin, and there is a planar die for Planechase.
+  **Roll**. The D2 is a coin, and there is a planar die for Planechase cards of your own.
 - **History:** every change, newest first, with undo.
 
 ## Settings
 
-- **Game:** who goes first, reset life, new game, end game, view, change seating,
-  starting life, number of players, turn tracker and rules.
+- **Game:** who goes first, reset life, new game, end game, basic settings (number of
+  players and **Change view**), the game mode and its options (starting life, Best of 3,
+  commander damage, roles, card sets) and turn tracker. **New game** here plays the picked
+  game mode and asks for the rest.
 - **Device:** return to the title page, sound, brightness, auto dim, lock and sleep, undo
   time, battery, theme, About and factory reset.
 - **Sync:** link boards (see below).
@@ -80,16 +237,18 @@ Without a button, choose **Tap**.
 
 | View | Shows |
 |---|---|
-| Single | One player |
+| Solo | One player |
 | Duo | Two players |
 | Focus | One player, with the other players' life totals above |
 | Trio | Three players |
 | Quad | Four players |
 | All | The whole table |
 
-Single and Focus also ask how the board is turned: **Upright**, **Turned left** or **Turned
+Pick one with **Change view** in **Settings > Game**. The same page has **Change seating**.
+
+Solo and Focus also ask how the board is turned: **Upright**, **Turned left** or **Turned
 right**. That turns the game screen and the player page; the menu stays upright. Change it
-later with **Turn the board** in **Settings > Game**.
+later with **Turn the board** on the **Change view** page.
 
 ### Turn tracker
 
@@ -104,8 +263,8 @@ repeats every 1 to 30 minutes.
 Boards talk to each other directly, so no Wi-Fi network is needed.
 
 1. On one board, tap **Sync Play** on the title page or open **Settings > Sync**,
-   and choose **Host new game**. Pick the number of players, the starting life and its
-   players. It shows a two-digit table code. **Host this game** links boards to the game
+   and choose **Host new game**. Pick the game mode, the number of players, the
+   starting life and its players. It shows a two-digit table code. **Host this game** links boards to the game
    that is on and keeps the scores.
 2. On the others, choose **Join a game**, tap that code and pick their players.
    **Focus mode** shows one player, with the others' life totals above. **Pick players**

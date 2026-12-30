@@ -11,6 +11,7 @@ src/main.cpp          start-up
 src/hal/              screen, sound, battery, power button, sleep and pins
 src/game/game.*       game rules, history and undo (no Arduino code)
 src/game/session.*    the running game and settings
+src/game/             also the cards and rules of planes, schemes, bounties, dungeons and Kingdoms
 src/game/storage*     saving to flash
 src/net/link*         linking boards over ESP-NOW
 src/net/wlan*         Wi-Fi

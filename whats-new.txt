@@ -1,2 +1,14 @@
-Added: Horizontal view for Single and Focus. Pick upright, turned left or turned right with the view, or later with Turn the board in Settings > Game
-Added: Tap a counter on a tile to change just that one. For commander damage, pick the opponent first
+Added: Game mode in New Game and Settings > Game: Standard, Commander, 2HG Standard, 2HG Commander, Planechase, Archenemy, Bounty, Kingdoms or Custom, each with its own options
+Added: Best of 3 for two players in Standard: keeps the score and asks who won and who goes first
+Added: Two-Headed Giant for teams of two or three: teammates share life, poison and commander damage on all their tiles, and take their turn together
+Added: Kingdoms for five or six players, with secret or public roles. The board is passed around, and linked boards only show their own players' roles
+Added: Planechase: plane cards, sets to pick from, and a deck shuffled for every game
+Added: Bounty: 12 shared bounties with a reward that grows each turn until someone claims it
+Added: Archenemy: one player against the rest, or a Supervillain Rumble for everyone, with 102 schemes from a deck shuffled for every game
+Added: Custom: mix the options of every mode, and set how much poison is out: off, 10, 15 or 20. The board remembers your last mix
+Changed: The title page has a Quick Play box: Standard (20 life, best of 3) and Commander (40 life) replace Start 20 Life and Start 40 Life
+Changed: Starting life, commander damage and its rule are now under the game mode in Settings > Game
+Changed: View and Players in Settings > Game are now one box, Basic Settings: a drop-down for the players, the current view, and Change view, a page with a picture of each view
+Changed: The Single view is now called Solo
+Changed: Boards with this version can't link with 01.36.00 or older, so update every board that you link
+Fixed: Linked boards no longer get stuck on "Waiting for the host to start" when the host is gone. Sync offers Host it here

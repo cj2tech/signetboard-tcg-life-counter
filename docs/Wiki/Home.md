@@ -10,10 +10,10 @@ the [[Simulator]].
 | Page | What it covers |
 |---|---|
 | [[Getting Started]] | Parts, building and uploading the firmware, first start |
-| [[Playing a Game]] | Life totals, undo, views, turn tracker, new games |
+| [[Playing a Game]] | New games, game modes, life totals, counters, undo, views and the turn tracker |
 | [[Player Panel]] | Commander damage, poison, counters and dungeons |
 | [[Tools]] | Floating mana, calculator, dice and history |
-| [[Settings]] | Rules, themes, sound, battery, Wi-Fi and factory reset |
+| [[Settings]] | Game mode, players, view, themes, sound, battery, Wi-Fi and factory reset |
 | [[Linking Boards]] | One game on up to eight boards |
 | [[Updating]] | New versions from GitHub or from another board |
 | [[Simulator]] | The life counter in a window on Windows or Linux |

@@ -15,6 +15,10 @@
 
 using namespace game;
 
+LV_FONT_DECLARE(font_scheme_28);     // the Archenemy symbol
+LV_FONT_DECLARE(font_scheme_18);
+LV_FONT_DECLARE(font_bounty_28);     // the cowboy
+
 static constexpr int SCR_W = 320, SCR_H = 480;
 static constexpr int GAP = 3;
 static constexpr int HOLD_STEP = 5;
@@ -40,6 +44,8 @@ static constexpr int LINE_GAP = 3;
 struct Tile {
     lv_obj_t *box, *life, *delta, *name, *status;
     lv_obj_t *crown;         // monarch icon left of the name
+    lv_obj_t *arch;          // the archenemy's symbol there, or that of a role everyone knows. nullptr in other games
+    bool      sym;           // it shows
     lv_obj_t *init, *init_gate, *init_icon, *init_lvl;   // button right of the name plate: initiative / dungeon
     lv_obj_t *turn, *turn_icon, *turn_lbl;   // button left of the name plate: end turn (turn tracker)
     bool      bar;           // this tile's turn tracker sits in the bar (Single, or Double: bottom tile)
@@ -58,6 +64,7 @@ struct Tile {
     bool      turn_short;                    // narrow tile: the box says "T2", not "Turn 2"
     lv_obj_t *head;          // name plate
     int16_t   head_w;
+    lv_obj_t *won[2];        // best of 3: a dot on the plate per game needed, filled when won (else nullptr)
     lv_obj_t *badge[NUM_BADGES], *badge_lbl[NUM_BADGES], *more;
     lv_obj_t *gap;           // empty slot in the badge row around the menu button (2 players / Double)
     bool      split;         // badge row is split around the menu button
@@ -106,7 +113,9 @@ bool ui_has_side_tiles()
     return false;
 }
 static constexpr int UNDO_RING = UNDO_D + 10;    // undo button plus its countdown ring
-static lv_area_t s_avoid[2];            // screen areas of the center buttons
+static lv_area_t s_avoid[3];            // screen areas of the center buttons: menu, undo, plane
+static lv_point_t s_plane_at;           // Planechase: the plane button
+static bool plane_on() { return session_game().planechase() || session_game().bounty_on() || session_game().archenemy(); }   // its button, for Bounty and Archenemy too
 static lv_timer_t *s_timer;
 
 // ---------------------------------------------------------------- sound
@@ -133,6 +142,39 @@ static uint8_t  s_flash_wait;             // flash still to come (a menu or pane
 static uint32_t s_flash_t[MAX_PLAYERS];   // when the flash started, 0 = none
 
 static bool shows_out(int p) { return (s_out >> p & 1) && session_game().is_out(p); }
+
+// ---------------------------------------------------------------- best of 3: games won
+
+static constexpr int WON_D = 14, WON_GAP = 5, WON_EDGE = 7;
+static constexpr int WON_W = 2 * WON_D + WON_GAP + WON_EDGE + 6;   // what they take of the plate
+static lv_color_t won_color() { return lv_color_hex(theme::light() ? 0xB8860B : 0xF2C94C); }
+
+static void won_build(lv_obj_t *plate, lv_obj_t **won)
+{
+    for (int i = 0; i < 2; i++) {
+        won[i] = nullptr;
+        if (!session_game().state().best_of_3) continue;
+        lv_obj_t *o = won[i] = lv_obj_create(plate);
+        theme::plain(o);
+        lv_obj_add_flag(o, LV_OBJ_FLAG_IGNORE_LAYOUT);
+        lv_obj_clear_flag(o, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_size(o, WON_D, WON_D);
+        lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_border_width(o, 2, 0);
+        lv_obj_set_style_border_color(o, won_color(), 0);
+        lv_obj_set_style_bg_color(o, won_color(), 0);
+    }
+}
+
+static void won_refresh(lv_obj_t *const *won, int player)
+{
+    if (!won[0] || player > 1) return;
+    for (int i = 0; i < 2; i++) {
+        lv_obj_set_style_bg_opa(won[i], i < session_game().state().wins[player] ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        // not the padding: it makes room for them beside a long name
+        lv_obj_align(won[i], LV_ALIGN_RIGHT_MID, lv_obj_get_style_pad_right(lv_obj_get_parent(won[i]), 0) - WON_EDGE - (1 - i) * (WON_D + WON_GAP), 0);
+    }
+}
 
 // ---------------------------------------------------------------- layout
 
@@ -289,6 +331,31 @@ static bool on_screen(int player)
     return false;
 }
 
+static bool turn_here()      // it is the turn of someone on this board
+{
+    for (int i = 0; i < s_tile_count; i++) if (session_game().has_turn(s_tiles[i].player)) return true;
+    return false;
+}
+
+const char *ui_side_name(int player)
+{
+    static char t[3 * NAME_LEN + 8];
+    const Game &g = session_game();
+    const int k = g.side_size(player);
+    if (k == 1) return g.player(player).name;
+    if (!g.pairs()) return "the others";
+    bool plain = true;
+    int num;
+    for (int i = 0; i < g.num_players(); i++) if (g.same_team(i, player)) plain &= sscanf(g.player(i).name, "Player %d", &num) == 1;
+    int at = snprintf(t, sizeof t, plain ? "Players " : ""), done = 0;
+    for (int i = 0; i < g.num_players(); i++) {
+        if (!g.same_team(i, player)) continue;
+        done++;
+        at += snprintf(t + at, sizeof t - at, "%s%s", g.player(i).name + (plain ? 7 : 0), done == k ? "" : done == k - 1 ? " & " : ", ");
+    }
+    return t;
+}
+
 // Active player's button ends the turn; before the first turn every tile's
 // button starts the game with that player.
 static void turn_btn_cb(lv_event_t *e)
@@ -296,8 +363,8 @@ static void turn_btn_cb(lv_event_t *e)
     Tile &t = s_tiles[(uintptr_t)lv_event_get_user_data(e)];
     const Game &g = session_game();
     Change c{0, (uint8_t)Stat::Turn, 0, 1};
-    if (g.turn_player() < 0) { c.player = (uint8_t)t.player; c.source = 1; }
-    else if (g.turn_player() == t.player || (t.bar && on_screen(g.turn_player()))) c.player = (uint8_t)g.next_turn_player();
+    if (g.turn_player() < 0) { c.player = (uint8_t)(g.starter() < 0 ? t.player : g.starter()); c.source = 1; }   // the archenemy or the King always goes first
+    else if (g.has_turn(t.player) || (t.bar && turn_here())) c.player = (uint8_t)g.next_turn_player();
     else return;
     if (session_apply(c)) {
         ui_sound_up();
@@ -347,8 +414,9 @@ static void to_bar(lv_obj_t *b, lv_obj_t *scr)
     theme::trim(b);
 }
 
-static int bar_pass_w() { return (scr_w() - MENU_D) / 2 - 8 - BAR_EDGE; }   // fills the side next to the menu
-
+static constexpr int PLANE_D = 42;
+// Fills the side next to the menu; the plane button sits in between.
+static int bar_pass_w() { return (scr_w() - MENU_D) / 2 - 8 - BAR_EDGE - (plane_on() ? PLANE_D + 2 : 0); }
 static constexpr int BAR_HALF_W = (SCR_W - 2 * BAR_EDGE - 4) / 2;         // without the menu button in between
 
 static bool undo_shown() { return s_undo_btn && !lv_obj_has_flag(s_undo_btn, LV_OBJ_FLAG_HIDDEN); }
@@ -700,10 +768,20 @@ static void build_tile(lv_obj_t *board, int idx, const Slot &s)
     lv_obj_set_style_pad_column(head, small ? 4 : 6, 0);
     t.head_w = (int16_t)head_w;
     t.crown = counter_icon(head, Stat::Monarch, 16, lv_color_hex(tracker_for(Stat::Monarch)->color));
+    t.arch = session_game().arch() == s.player ? theme::label(head, "1", &font_scheme_18, theme::text())
+           : session_game().kingdom() ? theme::label(head, "", &font_role_14, theme::text()) : nullptr;
+    t.sym = session_game().arch() == s.player;
     t.name = theme::label(head, "", name_font, theme::text());
+    if (theme::mono() && session_game().pairs()) {   // tiles without colors: the plate has the team's
+        const lv_color_t c = theme::player(session_game().player(s.player).color);
+        lv_obj_set_style_bg_color(head, c, 0);
+        lv_obj_set_style_bg_opa(head, LV_OPA_COVER, 0);
+        lv_obj_set_style_text_color(t.name, theme::on(c), 0);
+    }
     lv_label_set_long_mode(t.name, LV_LABEL_LONG_DOT);
     lv_obj_set_style_max_width(t.name, head_w - 8 - 2 * lv_obj_get_style_border_width(head, 0), 0);
     t.head = head;
+    won_build(head, t.won);
     // Own button right of the name plate, shown while the player has the
     // initiative or is in a dungeon (placed in refresh_tile).
     t.init = lv_obj_create(t.box);
@@ -1118,8 +1196,11 @@ static void badge_cb(lv_event_t *e)
     const uintptr_t u = (uintptr_t)lv_event_get_user_data(e);
     const int idx = (int)(u >> 8), b = (int)(u & 0xFF);
     ui_sound_click();
-    // Two players: the damage can only be from the other one.
-    pop_open(idx, b, b == B_CMD && session_game().num_players() == 2 ? 1 - s_tiles[idx].player : -1);
+    // One opponent, as with two players: the damage can only be from them.
+    const Game &g = session_game();
+    int from = -1, foes = 0;
+    for (int p = 0; b == B_CMD && p < g.num_players(); p++) if (!g.same_team(p, s_tiles[idx].player)) { from = p; foes++; }
+    pop_open(idx, b, foes == 1 ? from : -1);
 }
 
 static void pop_open(int idx, int b, int from)
@@ -1147,7 +1228,8 @@ static void pop_open(int idx, int b, int from)
     lv_obj_add_event_cb(s_pop, [](lv_event_t *) { pop_close(); }, LV_EVENT_CLICKED, nullptr);
 
     const int w = LV_MIN(cw - 6, t.big ? 260 : pick ? 250 : 210);
-    const int foes = session_game().num_players() - 1;
+    int foes = 0;                    // not their teammates
+    for (int p = 0; p < session_game().num_players(); p++) foes += !session_game().same_team(p, t.player);
     const int cols = foes <= 3 && w >= 180 ? foes : foes > 4 && w >= 180 ? 4 : 2, rows = (foes + cols - 1) / cols;
     const int h = LV_MIN(H - 8, t.big ? 124 : pick && rows > 1 ? 144 : 104);
     lv_obj_t *box = lv_obj_create(s_pop);
@@ -1158,13 +1240,13 @@ static void pop_open(int idx, int b, int from)
     lv_obj_set_style_radius(box, theme::rad(12), 0);
     lv_obj_set_style_border_color(box, col, 0);
     lv_obj_set_style_border_width(box, 2, 0);
-    // In the middle, or as far down as it takes to clear the menu button.
+    // In the middle, or as far down as it takes to clear the menu and plane buttons.
     int y = (H - h) / 2;
     auto hits_menu = [&](int at) {
         const int x = (t.cw - w) / 2, v = at + bw;
         const lv_area_t a = frame_to_screen(t.slot, t.cw, lv_obj_get_height(t.box), {(lv_coord_t)x, (lv_coord_t)v, (lv_coord_t)(x + w), (lv_coord_t)(v + h)});
         lv_area_t hit;
-        return _lv_area_intersect(&hit, &a, &s_avoid[0]);
+        return _lv_area_intersect(&hit, &a, &s_avoid[0]) || _lv_area_intersect(&hit, &a, &s_avoid[2]);
     };
     if (hits_menu(y))
         for (int k = y + 1; k <= H - h - 4; k++) if (!hits_menu(k)) { y = k; break; }
@@ -1186,8 +1268,8 @@ static void pop_open(int idx, int b, int from)
         s_pop_num = nullptr;
         const int gap = 4, bw2 = (iw - 6 - gap * (cols - 1)) / cols, bh2 = (bh - gap * (rows - 1)) / rows;
         int k = 0;
-        for (int p = 0; p <= foes; p++) {
-            if (p == t.player) continue;
+        for (int p = 0; p < session_game().num_players(); p++) {
+            if (session_game().same_team(p, t.player)) continue;
             const Player &o = session_game().player(p);
             lv_obj_t *f = theme::button(box, nullptr, bw2, bh2, pop_from_cb, (void *)(uintptr_t)p);
             theme::fill(f, theme::player(o.color));
@@ -1241,6 +1323,8 @@ static void start_undo_timer()
     s_undo_len = (uint32_t)undo_secs(session_settings()) * 1000;
     s_undo_until = lv_tick_get() + s_undo_len;
 }
+
+void ui_undo_show() { start_undo_timer(); refresh_undo(); }
 
 static void undo_cb(lv_event_t *)
 {
@@ -1304,12 +1388,22 @@ static void center_points(lv_point_t menu, lv_point_t *undo)
     const int n = shown_count();
     const bool bar = n <= 1 || (table_bar() && !bar_under() && !bar_spot());
     const int side = bar ? 0 : bar_spot() ? -1 : seats::undo_side(n, seating(n));
-    *undo = side ? lv_point_t{menu.x, (lv_coord_t)(menu.y + side * ((MENU_D + UNDO_RING) / 2 + 3))}
+    // The plane button is opposite undo. With a wide tile there (its life total
+    // is in the way), it is on undo's side and undo pops up behind it.
+    const int far = (MENU_D + UNDO_RING) / 2 + 3, near = (MENU_D + PLANE_D) / 2 - 1;
+    const bool stack = plane_on() && side < 0;
+    s_plane_at = stack ? lv_point_t{menu.x, (lv_coord_t)(menu.y - near)}
+               : side ? lv_point_t{menu.x, (lv_coord_t)(menu.y - side * near)}
+                      : lv_point_t{(lv_coord_t)(menu.x + (bar ? 1 : -1) * near), menu.y};
+    *undo = side ? lv_point_t{menu.x, (lv_coord_t)(menu.y + side * (far + (stack ? PLANE_D - 2 : 0)))}
                       : lv_point_t{(lv_coord_t)(menu.x + (bar ? -1 : 1) * ((MENU_D + UNDO_RING) / 2 + 3)), menu.y};
     s_avoid[0] = {(lv_coord_t)(menu.x - MENU_D / 2), (lv_coord_t)(menu.y - MENU_D / 2),
                   (lv_coord_t)(menu.x + MENU_D / 2), (lv_coord_t)(menu.y + MENU_D / 2)};
     s_avoid[1] = {(lv_coord_t)(undo->x - UNDO_RING / 2), (lv_coord_t)(undo->y - UNDO_RING / 2),
                   (lv_coord_t)(undo->x + UNDO_RING / 2), (lv_coord_t)(undo->y + UNDO_RING / 2)};
+    if (plane_on()) s_avoid[2] = {(lv_coord_t)(s_plane_at.x - PLANE_D / 2), (lv_coord_t)(s_plane_at.y - PLANE_D / 2),
+                               (lv_coord_t)(s_plane_at.x + PLANE_D / 2), (lv_coord_t)(s_plane_at.y + PLANE_D / 2)};
+    else s_avoid[2] = {-100, -100, -100, -100};
 }
 
 // A round button's icon the right way up, or upside down for the player at the top.
@@ -1361,7 +1455,7 @@ static bool turn_bar(bool built)
         const int p = (tp + k) % n;
         if (k && g.is_out(p)) continue;
         int i = 0;
-        while (i < s_tile_count && s_tiles[i].player != p) i++;
+        while (i < s_tile_count && !g.same_team(s_tiles[i].player, p)) i++;
         if (i < s_tile_count) {
             const Slot &s = s_tiles[i].slot;
             rot = s.rot && s.y + s.h <= s_bar_area.y1 ? 180 : 0;
@@ -1380,8 +1474,24 @@ static bool turn_bar(bool built)
     return true;
 }
 
+LV_FONT_DECLARE(font_planar_26);
+static void plane_cb(lv_event_t *) { ui_sound_click(); ui_planes_open(); }
+
+// The bounty's reward level on its button.
+static lv_obj_t *s_level;
+static void refresh_level()
+{
+    if (!s_level) return;
+    const State &st = session_game().state();
+    if (st.bounty != BOUNTY_OFFERED) { lv_obj_add_flag(s_level, LV_OBJ_FLAG_HIDDEN); return; }
+    lv_obj_clear_flag(s_level, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text_fmt(lv_obj_get_child(s_level, 0), "%d", st.bounty_level);
+    ui_rot_dirty(s_level);
+}
+
 static void build_center(lv_obj_t *scr, lv_point_t menu, lv_point_t undo)
 {
+    s_level = nullptr;
     // Undo: an orange button inside a ring that empties as time runs out.
     const int RING = UNDO_RING;
     s_undo_btn = lv_obj_create(scr);
@@ -1412,6 +1522,26 @@ static void build_center(lv_obj_t *scr, lv_point_t menu, lv_point_t undo)
     style_round(b, lv_color_hex(theme::light() ? 0xD9730D : theme::outline() ? 0xF0A030
                                 : theme::current() == theme::THEME_GRADIENT || theme::current() == theme::THEME_STAINED ? 0xF0457A : 0xC77A1A), lv_color_white());
     lv_obj_add_flag(s_undo_btn, LV_OBJ_FLAG_HIDDEN);
+    if (plane_on()) {
+        lv_obj_t *pb = round_btn(scr, s_plane_at, PLANE_D, "1", plane_cb);
+        lv_obj_set_style_text_font(lv_obj_get_child(pb, 0), session_game().archenemy() ? &font_scheme_28 : session_game().planechase() ? &font_planar_26 : &font_bounty_28, 0);
+        style_round(pb, theme::gold_trim() ? theme::surface_hi() : theme::mono() ? theme::bg() : theme::current() == theme::THEME_MODERN ? theme::accent() : theme::surface_hi(),
+                    theme::gold_trim() ? theme::accent() : theme::mono() || theme::current() != theme::THEME_MODERN ? menu_color() : lv_color_white());
+        if (theme::outline()) lv_obj_set_style_border_color(pb, menu_color(), 0), lv_obj_set_style_text_color(lv_obj_get_child(pb, 0), menu_color(), 0);
+        if (session_game().bounty_on()) {
+            s_level = lv_obj_create(scr);
+            theme::plain(s_level);
+            lv_obj_clear_flag(s_level, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_set_size(s_level, 20, 20);
+            lv_obj_set_pos(s_level, s_plane_at.x + 7, s_plane_at.y - 23);
+            lv_obj_set_style_radius(s_level, LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_bg_color(s_level, lv_color_white(), 0);
+            lv_obj_set_style_bg_opa(s_level, LV_OPA_COVER, 0);
+            lv_obj_set_style_border_width(s_level, 2, 0);
+            lv_obj_set_style_border_color(s_level, lv_color_black(), 0);
+            lv_obj_center(theme::label(s_level, "", &lv_font_montserrat_12, lv_color_black()));
+        }
+    }
     lv_obj_t *mb = round_btn(scr, menu, MENU_D, ICON_MENU, menu_cb);
     s_menu_btn = mb;
     // Modern keeps its slate button; others use the theme's accent (mono
@@ -1443,6 +1573,15 @@ static void resize_badges()
     }, nullptr);
 }
 
+// Kingdoms: a role everyone knows stands in for a name nobody has changed. On tiles
+// only with public roles, in a secret game those have the name and the symbol.
+static bool role_name(int player, bool tile)
+{
+    int num;
+    return (tile ? session_game().state().kingdom == KINGDOM_PUBLIC : session_game().role_known(player)) && sscanf(session_game().player(player).name, "Player %d", &num) == 1;
+}
+static int sym_w() { return session_game().kingdom() ? 17 : 15; }   // room for the symbol before a name
+
 static void refresh_tile(Tile &t)
 {
     const Game &g = session_game();
@@ -1464,6 +1603,13 @@ static void refresh_tile(Tile &t)
     int num = 0;
     if (shown_count() >= 7 && sscanf(p.name, "Player %d", &num) == 1 && num > 0) snprintf(nm, sizeof(nm), "P %d", num);
     else snprintf(nm, sizeof(nm), "%s", p.name);
+    if (g.kingdom()) {
+        t.sym = g.role_known(t.player);
+        if (t.sym) lv_label_set_text(t.arch, ui_role_icon(g.role(t.player)));
+        if (t.sym) lv_obj_clear_flag(t.arch, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(t.arch, LV_OBJ_FLAG_HIDDEN);
+        if (role_name(t.player, true)) snprintf(nm, sizeof(nm), "%s", ROLE_CARDS[(int)g.role(t.player)].name);
+    }
     if (strcmp(lv_label_get_text(t.name), nm)) lv_label_set_text(t.name, nm);
     // Tapping - or + on a player who is out shows the life total until the taps settle.
     if (!out) t.peek = false;
@@ -1505,7 +1651,7 @@ static void refresh_tile(Tile &t)
     // Turn tracker: the active player's tile gets a frame and the end-turn
     // button; before the first turn every tile shows a start button.
     const int tp = turns_on() ? g.turn_player() : -1;
-    const bool active = tp == t.player;
+    const bool active = tp >= 0 && g.has_turn(t.player);
     const bool bar2 = table_bar();       // the bar has the turn tracker, tiles only the start buttons
     const bool turn_btn = turns_on() && (bar2 ? (t.bar ? tp >= 0 : tp < 0) : tp < 0 || active || t.bar);
     if (t.start) {
@@ -1564,18 +1710,19 @@ static void refresh_tile(Tile &t)
         if (t.pass) {   // before the first turn there is no round to show yet
             lv_obj_clear_flag(t.pass, LV_OBJ_FLAG_HIDDEN);
             if (tp < 0) { lv_obj_add_flag(t.turn, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(t.clock, LV_OBJ_FLAG_HIDDEN); }
-            const bool can_tap = tp < 0 || on_screen(tp);   // someone else's turn: gray and dead
+            const bool can_tap = tp < 0 || turn_here();   // someone else's turn: gray and dead
             lv_obj_set_style_opa(t.pass, can_tap ? LV_OPA_COVER : LV_OPA_60, 0);
             if (tp >= 0 && can_tap) lv_obj_add_state(t.pass, LV_STATE_CHECKED);
             else lv_obj_clear_state(t.pass, LV_STATE_CHECKED);
-            const lv_font_t *f = can_tap && bar_spot() ? &lv_font_montserrat_18 : can_tap ? &lv_font_montserrat_16 : &lv_font_montserrat_14;
+            const lv_font_t *f = can_tap && bar_spot() ? &lv_font_montserrat_18 : can_tap ? &lv_font_montserrat_16 : plane_on() && !bar_under() && !bar_spot() ? &lv_font_montserrat_12 : &lv_font_montserrat_14;
             lv_obj_set_style_text_font(t.pass_lbl, f, 0);
             if (can_tap) {
                 lv_label_set_text(t.pass_lbl, "Pass turn");
                 lv_obj_set_size(t.pass_lbl, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-                lv_obj_clear_flag(t.turn_icon, LV_OBJ_FLAG_HIDDEN);
+                if (plane_on() && tp >= 0 && !bar_under() && !bar_spot()) lv_obj_add_flag(t.turn_icon, LV_OBJ_FLAG_HIDDEN);   // no room beside the plane button
+                else lv_obj_clear_flag(t.turn_icon, LV_OBJ_FLAG_HIDDEN);
             } else {   // two lines; a long name ends in dots
-                lv_label_set_text_fmt(t.pass_lbl, "Waiting for\n%s", g.player(tp).name);
+                lv_label_set_text_fmt(t.pass_lbl, "Waiting for\n%s", ui_side_name(tp));
                 lv_obj_set_size(t.pass_lbl, LV_PCT(100), 2 * lv_font_get_line_height(f) + lv_obj_get_style_text_line_space(t.pass_lbl, 0));
                 lv_obj_add_flag(t.turn_icon, LV_OBJ_FLAG_HIDDEN);
             }
@@ -1597,6 +1744,16 @@ static void refresh_tile(Tile &t)
     int rw = 0, lw = 0;   // room the buttons need beside the plate
     if (init) { lv_obj_update_layout(t.init); rw = lv_obj_get_width(t.init); }
     if (turn_btn) { lv_obj_update_layout(t.turn); lw = lv_obj_get_width(t.turn); if (t.info && tp >= 0) lw = t.stacked ? info_w : info_w + LINE_GAP + lw; }
+    // Upright tiles: the plane button can cover an end of the bottom line. Then the line is shorter there.
+    int in_l = 0, in_r = 0;
+    if (plane_on() && !t.slot.rot && !t.slot.switcher && !in_bar(t)) {
+        const lv_area_t &a = s_avoid[2];
+        const int bx = t.slot.x + GAP, by = t.slot.y + t.slot.h - GAP, bw = t.slot.w - 2 * GAP;
+        if (a.y2 > by - 2 - t.head_h && a.y1 < by) {
+            if (a.x1 <= bx && a.x2 > bx) in_l = a.x2 - bx - 2;
+            if (a.x1 < bx + bw && a.x2 >= bx + bw) in_r = bx + bw - a.x1 - 2;
+        }
+    }
     if (in_bar(t)) {   // the turn tracker is in the bar; undo pops up between it and the menu
         head_w = t.head_w - (t.slot.switcher ? t.cw - cw : 0);
         lv_obj_align(t.head, LV_ALIGN_BOTTOM_MID, 0, -2);
@@ -1607,6 +1764,7 @@ static void refresh_tile(Tile &t)
         const int cy = s_bar_y - BAR_BTN_H / 2;
         if (turn_btn && !bar_spot()) {
             // here, because the timer can be switched on and off during a game
+            if (plane_on() && !bar_under()) lv_obj_set_style_pad_hor(t.pass, 2, 0);
             lv_obj_set_width(t.pass, !bar_under() ? bar_pass_w() : timer_on() ? BAR_HALF_W : SCR_W - 2 * BAR_EDGE - BAR_TURN_W - 4);   // four, no timer: all the room that is left (user)
             bar_left(t.turn, !timer_on() || bar_under() ? -BAR_BTN_H / 2 : s_bar_rot ? 2 : -25);
             if (!timer_on()) lv_obj_set_height(t.turn, BAR_BTN_H);
@@ -1617,25 +1775,25 @@ static void refresh_tile(Tile &t)
         lv_obj_align(t.head, LV_ALIGN_BOTTOM_MID, 0, -2);
         if (init) lv_obj_align(t.init, LV_ALIGN_BOTTOM_RIGHT, -4, -2 - t.head_h - LINE_GAP);
         if (turn_btn) lv_obj_align(t.turn, LV_ALIGN_BOTTOM_LEFT, 4, -2 - t.head_h - LINE_GAP);
-    } else if (side >= LV_MAX(rw, lw) + 2 * LINE_GAP) {   // centered in the space beside the plate
+    } else if (!in_l && !in_r && side >= LV_MAX(rw, lw) + 2 * LINE_GAP) {   // centered in the space beside the plate
         lv_obj_align(t.head, LV_ALIGN_BOTTOM_MID, 0, -2);
         if (init) lv_obj_align(t.init, LV_ALIGN_BOTTOM_RIGHT, -(side - rw) / 2, -2);
         if (turn_btn) lv_obj_align(t.turn, LV_ALIGN_BOTTOM_LEFT, (side - lw) / 2, -2);
     } else {
-        int left = turn_btn ? lw + LINE_GAP : 0, right = init ? rw + LINE_GAP : 0;
+        int left = in_l + (turn_btn ? lw + LINE_GAP : 0), right = in_r + (init ? rw + LINE_GAP : 0);
         // both buttons and too little plate left: the dungeon button goes up a row
         lv_point_t nsz;
         lv_txt_get_size(&nsz, lv_label_get_text(t.name), lv_obj_get_style_text_font(t.name, 0), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        int min_plate = LV_MIN(nsz.x + 14, 50) + (crown ? 16 + pad : 0);
+        int min_plate = LV_MIN(nsz.x + 14, 50) + (crown ? 16 + pad : 0) + (t.sym ? sym_w() + pad : 0);
         bool init_up = init && turn_btn && cw - 12 - left - right < min_plate;
-        if (init_up) right = 0;
+        if (init_up) right = in_r;
         head_w = LV_MIN(t.head_w, cw - 12 - left - right);
         int x = 6 + left + (cw - 12 - left - right - head_w) / 2;
         lv_obj_align(t.head, LV_ALIGN_BOTTOM_LEFT, x, -2);
         // the button in the middle of the space between the plate and the edge
-        const int edge = init_up || turn_btn ? 6 : LV_MAX(6, (cw - x - head_w - rw) / 2);
+        const int edge = in_r + (init_up || turn_btn ? 6 : LV_MAX(6, (cw - in_r - x - head_w - rw) / 2));
         if (init) lv_obj_align(t.init, LV_ALIGN_BOTTOM_RIGHT, -edge, init_up ? -2 - t.head_h - LINE_GAP : -2);
-        if (turn_btn) lv_obj_align(t.turn, LV_ALIGN_BOTTOM_LEFT, 6, -2);
+        if (turn_btn) lv_obj_align(t.turn, LV_ALIGN_BOTTOM_LEFT, 6 + in_l, -2);
     }
     if (t.info && turn_btn && tp >= 0) {
         const int x = lv_obj_get_style_x(t.turn, 0);
@@ -1651,6 +1809,17 @@ static void refresh_tile(Tile &t)
         up = LV_MAX(0, cy + 5 - (t.stacked ? t.turn : t.info)->coords.y1);
         if (init && t.init->coords.y2 < t.head->coords.y1) up = LV_MAX(up, cy + 10 - t.init->coords.y1);
     }
+    if (plane_on() && !t.slot.rot && !in_bar(t)) {   // and of the plane button
+        lv_obj_update_layout(t.box);
+        lv_obj_t *const signs[2] = {t.minus, t.plus};
+        for (lv_obj_t *o : signs) {
+            lv_area_t a = o->coords, tmp;
+            a.y1 += t.signs_up - up; a.y2 += t.signs_up - up;
+            const int cx = (a.x1 + a.x2) / 2, cy = (a.y1 + a.y2) / 2;
+            a = {(lv_coord_t)(cx - 8), (lv_coord_t)(cy - 8), (lv_coord_t)(cx + 8), (lv_coord_t)(cy + 8)};
+            if (_lv_area_intersect(&tmp, &a, &s_avoid[2])) up += a.y2 - s_avoid[2].y1 + 2;
+        }
+    }
     if (focus() && !s_base) {   // a second row of badges pushes the life total and the signs down
         const int down = badge_count(t.player) > 6 ? t.life_down : 0;
         lv_obj_align(t.life, LV_ALIGN_CENTER, 0, t.life_y + down);
@@ -1663,14 +1832,24 @@ static void refresh_tile(Tile &t)
     }
     if (t.top) { to_top(t, t.head); if (init) to_top(t, t.init); }
     lv_obj_set_width(t.head, head_w);
+    // The name stays in the middle of the plate if it is clear of the dots there.
+    int name_w = head_w - 8 - 2 * lv_obj_get_style_border_width(t.head, 0) - (crown ? 16 + pad : 0) - (t.sym ? sym_w() + pad : 0);
+    if (t.won[0]) {
+        lv_point_t nsz;
+        lv_txt_get_size(&nsz, lv_label_get_text(t.name), t.head_h > 26 ? &lv_font_montserrat_18 : &lv_font_montserrat_14, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        const bool mid = nsz.x <= name_w + 8 - 2 * WON_W;
+        lv_obj_set_style_pad_right(t.head, mid ? 0 : WON_W, 0);
+        if (!mid) name_w -= WON_W;
+        won_refresh(t.won, t.player);
+    }
     if (t.head_h > 26) {   // a big name that doesn't fit beside the buttons gets smaller
         lv_point_t nsz;
         lv_txt_get_size(&nsz, lv_label_get_text(t.name), &lv_font_montserrat_18, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        const bool fits = head_w >= t.head_w || nsz.x <= head_w - 8 - 2 * lv_obj_get_style_border_width(t.head, 0) - (crown ? 16 + pad : 0);
+        const bool fits = (head_w >= t.head_w && !t.won[0]) || nsz.x <= name_w;
         const lv_font_t *f = fits ? &lv_font_montserrat_18 : &lv_font_montserrat_14;
         if (lv_obj_get_style_text_font(t.name, 0) != f) lv_obj_set_style_text_font(t.name, f, 0);
     }
-    lv_obj_set_style_max_width(t.name, head_w - 8 - 2 * lv_obj_get_style_border_width(t.head, 0) - (crown ? 16 + pad : 0), 0);
+    lv_obj_set_style_max_width(t.name, name_w, 0);
 
     if (p.life != t.shown_life || !lv_label_get_text(t.life)[0]) {
         if (lv_label_get_text(t.life)[0]) {      // not the first draw: show the change
@@ -1699,7 +1878,7 @@ static void refresh_tile(Tile &t)
 
 // ---------------------------------------------------------------- focus mode: the other players
 
-struct Other { lv_obj_t *box, *name, *life, *out; int8_t player; int16_t w; };
+struct Other { lv_obj_t *box, *name, *life, *out, *won[2]; int8_t player; int16_t w; };
 static Other s_others[MAX_PLAYERS];
 static int   s_other_count;
 
@@ -1725,6 +1904,7 @@ static void build_others(lv_obj_t *scr)
         lv_obj_set_style_text_align(o.name, LV_TEXT_ALIGN_CENTER, 0);
         o.life = theme::label(o.box, "", theme::num_font(28), theme::text());
         o.out = theme::label(o.box, ICON_OUT, &font_icons_24, theme::bad());
+        won_build(o.box, o.won);
     }
 }
 
@@ -1754,7 +1934,7 @@ static void refresh_others()
     for (int i = 0; i < s_other_count; i++) {
         Other &o = s_others[i];
         const Player &p = g.player(o.player);
-        const bool out = shows_out(o.player), active = turns_on() && g.turn_player() == o.player;
+        const bool out = shows_out(o.player), active = turns_on() && g.has_turn(o.player);
         const lv_color_t col = out ? theme::player_dark(p.color) : theme::player(p.color);
         if (theme::mono()) lv_obj_set_style_bg_color(o.box, theme::light() ? lv_color_hex(out ? 0xDFDFDF : 0xFFFFFF) : lv_color_black(), 0);
         else if (theme::outline()) lv_obj_set_style_bg_color(o.box, out ? lv_color_black() : theme::dark_tint(col), 0);
@@ -1765,7 +1945,7 @@ static void refresh_others()
         const int in = o.w - 2 * bw - 2;
         char nm[NAME_LEN + 1];
         lv_point_t sz;
-        snprintf(nm, sizeof(nm), "%s", p.name);
+        snprintf(nm, sizeof(nm), "%s", role_name(o.player, false) ? ROLE_CARDS[(int)g.role(o.player)].name : p.name);
         const char *num = "";      // second line
         if (two_lines()) {
             char *sp = strrchr(nm, ' ');
@@ -1795,6 +1975,7 @@ static void refresh_others()
         const int lh = lv_font_get_line_height(f), top = lh - theme::digit_bottom_gap(f) - dh;
         lv_obj_align(o.life, LV_ALIGN_TOP_MID, 0, y + nh + 3 + (slot - dh) / 2 - top);
         lv_obj_align(o.out, LV_ALIGN_TOP_MID, 0, y + nh + 2);
+        won_refresh(o.won, o.player);
         if (out) { lv_obj_add_flag(o.life, LV_OBJ_FLAG_HIDDEN); lv_obj_clear_flag(o.out, LV_OBJ_FLAG_HIDDEN); }
         else     { lv_obj_clear_flag(o.life, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(o.out, LV_OBJ_FLAG_HIDDEN); }
         ui_rot_dirty(o.box);
@@ -1822,7 +2003,7 @@ static void refresh_undo()
 void ui_refresh_player(int player)   // called after every change
 {
     for (int i = 0; i < s_tile_count; i++)
-        if (s_tiles[i].player == player) refresh_tile(s_tiles[i]);
+        if (session_game().same_team(s_tiles[i].player, player)) refresh_tile(s_tiles[i]);
     if (turn_bar(false))   // that player is out, or back in
         for (int i = 0; i < s_tile_count; i++) if (s_tiles[i].bar) { refresh_tile(s_tiles[i]); ui_rot_dirty(s_bar); }
     refresh_others();
@@ -1840,6 +2021,8 @@ void ui_refresh_all()
     refresh_others();
     refresh_undo();
     ui_player_panel_refresh();
+    refresh_level();
+    ui_planes_refresh();
 }
 
 // ---------------------------------------------------------------- monarch / initiative steal
@@ -1959,13 +2142,13 @@ static void steal_show(uint8_t what, int rot)
     lv_obj_update_layout(box);
     int used = lv_obj_get_y(sub) + lv_obj_get_height(sub) + gap;
     int avail = box_h - 2 * frame - 2 * 10 - used - gap - no_h;
-    int n = g.num_players(), k = n - 1;
+    int n = g.num_players(), k = n - g.side_size(victim);
     int cols = k <= 2 ? 1 : k <= 4 ? 2 : 3;
     int rows = (k + cols - 1) / cols;
     int bh = LV_MAX(32, (avail - gap * (rows - 1)) / rows);
     int idx = 0;
     for (int i = 0; i < n; i++) {
-        if (i == victim) continue;
+        if (g.same_team(i, victim)) continue;
         bool out = g.is_out(i);
         int row = idx / cols, in_row = LV_MIN(cols, k - row * cols);
         int w = (cw - gap * (in_row - 1)) / in_row;
@@ -2000,6 +2183,8 @@ static void steal_prompt(int victim, int rot)
     if (!what || s_steal || g.num_players() < 2) return;
     if (lv_obj_get_child_cnt(lv_layer_top()) > 0) return;   // menu or a panel is open
     if (g.is_out(victim)) return;
+    // A side that shares its life loses it on every tile: only the player who was hit counts.
+    if (g.shares_life() && g.history_count() && g.history_at(0)->player != victim) return;
     s_steal_victim = (int8_t)victim;
     steal_show(what, rot);
 }
@@ -2040,7 +2225,7 @@ static void out_tick(uint32_t now)
             last_sound = now;
         }
         // Out on their own turn: the turn moves on (the host does it for linked boards).
-        if (turns_on() && g.turn_player() == i && g.players_in() >= 2 && !link_is_client()) {
+        if (turns_on() && !g.teams() && g.turn_player() == i && g.sides_in() >= 2 && !link_is_client()) {
             if (session_apply(Change{(uint8_t)g.next_turn_player(), (uint8_t)Stat::Turn, 0, 1})) start_undo_timer();
         }
         ui_refresh_all();
@@ -2066,12 +2251,191 @@ static void out_tick(uint32_t now)
     for (int i = 0; i < n; i++) if (s_flash_t[i] && now - s_flash_t[i] >= FLASH_MS) s_flash_t[i] = 0;
 }
 
+// ---------------------------------------------------------------- best of 3
+// When a game is over: who won, then who starts the next one, or the end of the
+// match. What is asked follows from the game's State, so linked boards ask the
+// same and the first answer counts.
+
+enum MatchAsk : uint8_t { ASK_NONE, ASK_WON, ASK_STARTS, ASK_OVER };
+static lv_obj_t *s_match;            // backdrop of the prompt, nullptr when closed
+static MatchAsk  s_match_ask;
+static uint32_t  s_match_game;       // the game it is about
+static uint8_t   s_match_seen;       // players out when "Keep playing" was tapped: not asked again for them
+static bool      s_match_end;        // opened with End game
+static uint32_t  s_match_sent;       // joined board: answered at this tick, the host's copy is on its way (0 = no)
+static MatchAsk  s_match_sent_ask;   // ... to this
+
+static void match_close()
+{
+    if (s_match) lv_obj_del_async(s_match);
+    s_match = nullptr;
+    s_match_ask = ASK_NONE;
+}
+
+enum MatchBtn : uintptr_t { MB_P1 = 0, MB_P2, MB_DRAW, MB_KEEP, MB_END, MB_BACK, MB_AGAIN };
+
+static void match_btn_cb(lv_event_t *e)
+{
+    const uintptr_t b = (uintptr_t)lv_event_get_user_data(e);
+    const MatchAsk ask = s_match_ask;
+    match_close();
+    s_match_end = false;
+    if (link_is_client() && b != MB_KEEP) { s_match_sent = lv_tick_get() | 1; s_match_sent_ask = ask; }
+    switch (b) {
+    case MB_KEEP: ui_sound_click(); s_match_seen = s_out; return;
+    case MB_END:  ui_end_game(); return;
+    case MB_BACK: s_match_seen = 0; ui_sound_down(); session_match(MatchStep::Back); break;
+    case MB_AGAIN:
+        ui_sound_up();
+        session_match(MatchStep::Again);
+        ui_rebuild();
+        ui_pick_first_player();
+        return;
+    default:
+        ui_sound_up();
+        session_match(ask == ASK_WON ? MatchStep::Won : MatchStep::Next, (uint8_t)b);
+        if (ask == ASK_STARTS) { ui_rebuild(); return; }   // no "+20" on the tiles
+        break;
+    }
+    ui_refresh_all();
+}
+
+static void match_show(MatchAsk ask)
+{
+    const Game &g = session_game();
+    const State &st = g.state();
+    s_match_ask = ask;
+    s_match_game = st.game_id;
+    ui_dim_wake();
+    s_match = lv_obj_create(lv_layer_top());
+    theme::plain(s_match);
+    lv_obj_set_size(s_match, SCR_W, SCR_H);
+    lv_obj_set_style_bg_color(s_match, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(s_match, LV_OPA_60, 0);
+    lv_obj_add_flag(s_match, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *box = lv_obj_create(s_match);
+    theme::plain(box);
+    lv_obj_set_size(box, 300, LV_SIZE_CONTENT);
+    lv_obj_center(box);
+    lv_obj_set_style_bg_color(box, theme::surface(), 0);
+    lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(box, theme::rad(16), 0);
+    lv_obj_set_style_border_width(box, 3, 0);
+    lv_obj_set_style_border_color(box, won_color(), 0);
+    lv_obj_set_style_pad_all(box, 12, 0);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(box, 8, 0);
+    auto text = [&](const char *s, const lv_font_t *f, lv_color_t c) {
+        lv_obj_t *l = theme::label(box, s, f, c);
+        lv_obj_set_width(l, lv_pct(100));
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    };
+    auto btn = [&](const char *s, int h, MatchBtn what) {
+        lv_obj_t *b = theme::button(box, s, lv_pct(100), h, match_btn_cb, (void *)what);
+        if (what <= MB_P2) {
+            const lv_color_t c = theme::player(g.player((int)what).color);
+            theme::fill(b, c);
+            lv_obj_set_style_text_color(lv_obj_get_child(b, 0), theme::outline() ? theme::text() : theme::on(c), 0);
+        }
+        lv_obj_set_style_text_font(lv_obj_get_child(b, 0), h > 50 ? &lv_font_montserrat_18 : &lv_font_montserrat_16, 0);
+        return b;
+    };
+    char t[64];
+    const int w0 = st.wins[0], w1 = st.wins[1];
+    const char *const n[2] = {g.player(0).name, g.player(1).name};
+    if (ask == ASK_WON) {
+        snprintf(t, sizeof t, "Who won game %d?", st.games + 1);
+        text(t, &lv_font_montserrat_20, theme::text());
+        if (w0 == w1) snprintf(t, sizeof t, "It is %d - %d", w0, w1);
+        else snprintf(t, sizeof t, "%s leads %d - %d", n[w1 > w0], LV_MAX(w0, w1), LV_MIN(w0, w1));
+        if (st.games) text(t, &lv_font_montserrat_16, theme::text_dim());
+        btn(n[0], 58, MB_P1);
+        btn(n[1], 58, MB_P2);
+        btn("Draw", 44, MB_DRAW);
+        btn("Keep playing", 44, MB_KEEP);
+        if (s_match_end) {
+            lv_obj_t *b = btn("End match", 44, MB_END);
+            theme::set_fill(b, lv_color_hex(0x9B1C1C));
+            lv_obj_set_style_text_color(lv_obj_get_child(b, 0), lv_color_white(), 0);
+        }
+    } else if (ask == ASK_STARTS) {
+        snprintf(t, sizeof t, "%d - %d", w0, w1);
+        text(t, &lv_font_montserrat_48, won_color());
+        snprintf(t, sizeof t, "Who goes first in game %d?", st.games + 1);
+        text(t, &lv_font_montserrat_20, theme::text());
+        const bool draw = st.last_result == MATCH_DRAW;
+        if (st.chooser > 1) snprintf(t, sizeof t, "A draw: whoever chose last time chooses again");
+        else snprintf(t, sizeof t, draw ? "A draw, so %s chooses again" : "%s lost, so they choose", n[st.chooser]);
+        text(t, &lv_font_montserrat_16, theme::text_dim());
+        btn(n[0], 58, MB_P1);
+        btn(n[1], 58, MB_P2);
+        btn("Change the result", 44, MB_BACK);
+    } else {
+        const int w = w1 > w0;
+        snprintf(t, sizeof t, "%s wins the match", n[w]);
+        text(t, &lv_font_montserrat_20, theme::text());
+        snprintf(t, sizeof t, "%d - %d", st.wins[w], st.wins[1 - w]);
+        text(t, &lv_font_montserrat_48, won_color());
+        theme::set_fill(btn("New match", 58, MB_AGAIN), theme::accent());
+        btn("Back to title", 44, MB_END);
+        btn("Change the result", 44, MB_BACK);
+    }
+}
+
+static void match_tick()
+{
+    const Game &g = session_game();
+    MatchAsk want = ASK_NONE;
+    if (g.state().game_id != s_match_game) { s_match_game = g.state().game_id; s_match_seen = 0; s_match_end = false; }
+    s_match_seen &= s_out;                   // back in: ask again the next time
+    if (g.state().best_of_3 && !(link_is_client() && link_status() != LinkStatus::Linked)) {   // host gone: the menu is needed
+        if (g.phase() == Phase::WhoStarts) want = ASK_STARTS;
+        else if (g.phase() == Phase::Over) want = ASK_OVER;
+        else {
+            bool flash = s_flash_wait;       // the red flash first
+            for (uint32_t f : s_flash_t) flash |= f != 0;
+            if (s_match_end || ((s_out & ~s_match_seen) && !flash)) want = ASK_WON;
+        }
+    }
+    if (s_match_sent) {
+        if (lv_tick_elaps(s_match_sent) < 1500) { if (want == s_match_sent_ask) return; }
+        s_match_sent = 0;
+    }
+    if (want == s_match_ask) return;
+    match_close();
+    if (want == ASK_NONE || lv_obj_get_child_cnt(lv_layer_top()) > 0) return;   // later, when nothing covers the game (also the old prompt)
+    match_show(want);
+}
+
+bool ui_match_is_open() { return s_match; }
+
+bool ui_match_end()
+{
+    if (!session_game().state().best_of_3) return false;
+    ui_menu_close();
+    ui_title_close();
+    s_match_end = true;
+    return true;
+}
+
+bool ui_out_settled()
+{
+    const Game &g = session_game();
+    if (!s_out_known || s_out_game != g.state().game_id || s_flash_wait) return false;
+    for (int i = 0; i < g.num_players(); i++) if (s_flash_t[i] || g.is_out(i) != (s_out >> i & 1)) return false;
+    return true;
+}
+
 static void tick_cb(lv_timer_t *)
 {
     pop_free();
     if (s_pop && (int32_t)(s_pop_until - lv_tick_get()) <= 0) pop_close();
     uint32_t now = lv_tick_get();
     out_tick(now);
+    match_tick();
+    ui_kingdom_tick();
+    ui_player_panel_tick();
+    ui_planes_tick();
     for (int i = 0; i < s_tile_count; i++) {
         Tile &t = s_tiles[i];
         if (t.peek && now - t.delta_t > MERGE_MS) {   // still out: back to the skull
@@ -2093,7 +2457,7 @@ static void tick_cb(lv_timer_t *)
     const Game &g = session_game();
     int seen = g.turn() * MAX_PLAYERS + g.turn_player();
     if (seen != s_turn_seen) { s_turn_seen = seen; s_turn_tick = now; s_alert_until = now;
-        if (turns_on() && g.turn_player() >= 0 && on_screen(g.turn_player())) ui_dim_wake();   // passed from a linked board
+        if (turns_on() && g.turn_player() >= 0 && turn_here()) ui_dim_wake();   // passed from a linked board
     }
     static uint32_t last_sec;
     uint32_t sec = (now - s_turn_tick) / 1000;
@@ -2129,6 +2493,8 @@ void ui_rebuild()
     lv_obj_t *scr = lv_scr_act();
     pick_hide();
     steal_end();     // players may have changed
+    match_close();   // asked again on the next tick
+    ui_kingdom_close();   // likewise
     lv_obj_clean(scr);
     s_undo_btn = nullptr;
     s_menu_btn = nullptr;
@@ -2164,6 +2530,7 @@ void ui_rebuild()
     ui_refresh_all();
     ui_battery_badge();
     ui_menu_cover();
+    ui_planes_refresh();
     pick_tick();     // "who goes first" goes on where it was
 }
 
@@ -2218,9 +2585,14 @@ static void pick_show(int step)
     int n = s_pick.players;
     bool final = step >= s_pick.steps;
     int player = (s_pick.target - (s_pick.steps - step) + 1000 * n) % n;
+    const Game &g = session_game();
+    if (g.teams()) {   // from team to team
+        player = g.lead(s_pick.target);
+        for (int i = 0; (s_pick.steps - step) % 2 && i < n; i++) if (!g.same_team(i, s_pick.target)) { player = g.lead(i); break; }
+    }
     if (s_pick_tiles) {
         for (int i = 0; i < s_tile_count; i++) {
-            bool lit = s_tiles[i].player == player;
+            bool lit = g.same_team(s_tiles[i].player, player);
             lv_obj_set_style_bg_opa(s_pick_dim[i], lit ? LV_OPA_TRANSP : LV_OPA_70, 0);
         }
     }
@@ -2231,8 +2603,12 @@ static void pick_show(int step)
         lv_obj_clear_flag(s_pick_banner, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_style_bg_color(s_pick_banner, theme::player(p.color), 0);
         lv_obj_set_style_text_color(s_pick_lbl, theme::on(theme::player(p.color)), 0);
-        if (final) lv_label_set_text_fmt(s_pick_lbl, "%s goes first!", p.name);
-        else lv_label_set_text(s_pick_lbl, p.name);
+        if (final) lv_label_set_text_fmt(s_pick_lbl, g.side_size(player) > 1 ? "%s\ngo first!" : "%s goes first!", ui_side_name(player));
+        else lv_label_set_text(s_pick_lbl, ui_side_name(player));
+        if (g.pairs()) {   // all their names, over two lines
+            lv_obj_set_style_text_font(s_pick_lbl, &lv_font_montserrat_20, 0);
+            lv_obj_set_style_text_align(s_pick_lbl, LV_TEXT_ALIGN_CENTER, 0);
+        }
         ui_rot_dirty(s_pick_banner);
     }
 }
@@ -2356,12 +2732,13 @@ static void pick_start_here(uint8_t by)
 {
     pick_end();
     int n = session_game().num_players();
-    if (n < 2) return;
+    if (n < 2 || session_game().roles_dealing()) return;   // the King goes first, once everyone knows their role
     s_pick.id = storage_random() | 1;
     s_pick.start_ms = storage_millis();
     s_pick.players = (uint8_t)n;
     s_pick.target = (uint8_t)(storage_random() % (uint32_t)n);
     s_pick.steps = (uint8_t)(2 * n + 8 + storage_random() % (uint32_t)n);   // a couple of laps, then slow down
+    if (session_game().starter() >= 0) { s_pick.target = (uint8_t)session_game().starter(); s_pick.steps = 1; }   // always the archenemy or the King
     s_pick.by = by;
     if (link_status() == LinkStatus::Hosting) link_share_pick(s_pick, pick_step_at(s_pick.steps) + PICK_RESULT_MS / 2);
     pick_run(true);
@@ -2371,6 +2748,7 @@ void ui_pick_first_player()
 {
     ui_title_close();
     pick_end();
+    if (session_game().roles_dealing() && !link_is_client()) return;
     if (!link_ask_pick()) { pick_start_here(link_origin()); return; }
     s_pick_asked = true;             // the host answers with ui_pick_from_link()
     s_pick_ask_at = lv_tick_get();

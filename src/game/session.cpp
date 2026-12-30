@@ -10,12 +10,15 @@ static constexpr uint32_t SETTINGS_MAGIC = 0x53455431;  // "SET1"
 static constexpr uint32_t SAVE_DELAY_MS = 1500;
 
 static Game     s_game;
+static Setup    s_setup;
 static Settings s_set;
 static uint8_t  s_seating[MAX_PLAYERS + 1];   // per number of tiles
 static DimSettings s_dim;
 static LockSettings s_lock;
 static uint8_t  s_solo;                       // a SoloTurn
-static bool     s_dirty_game = false, s_dirty_set = false, s_dirty_seats = false, s_dirty_dim = false, s_dirty_lock = false, s_dirty_solo = false;
+static Setup    s_custom;             // the last custom game set up
+static uint8_t  s_plane_sets = PLANE_SETS_ALL, s_scheme_sets = SCHEME_SETS_ALL;
+static bool     s_dirty_game = false, s_dirty_set = false, s_dirty_seats = false, s_dirty_dim = false, s_dirty_lock = false, s_dirty_planes = false, s_dirty_schemes = false, s_dirty_custom = false, s_dirty_solo = false;
 static uint32_t s_last_change = 0;
 
 static void default_settings()
@@ -62,18 +65,76 @@ void session_init()
     if (!storage_load("dim", &s_dim, sizeof(s_dim))) s_dim = {};
     if (!storage_load("lock", &s_lock, sizeof(s_lock))) s_lock = {};
     if (!storage_load("solo", &s_solo, sizeof(s_solo)) || s_solo > (uint8_t)SoloTurn::Right) s_solo = 0;
+    if (!storage_load("planes", &s_plane_sets, 1) || !(s_plane_sets & PLANE_SETS_ALL)) s_plane_sets = PLANE_SETS_ALL;
+    if (!storage_load("schemes", &s_scheme_sets, 1) || !(s_scheme_sets & SCHEME_SETS_ALL)) s_scheme_sets = SCHEME_SETS_ALL;
+
+    if (!storage_load("custom", &s_custom, sizeof(s_custom)) || !is_custom(s_custom) || s_custom.life < 1 || s_custom.arch_life < 1) {
+        s_custom = Setup();
+        s_custom.mode = (uint8_t)Mode::Custom;
+        s_custom.arch_life = usual_arch_life(s_custom);
+    }
 
     bool ok = storage_load("state", &s_game.raw_state(), sizeof(State)) &&
               storage_load("hist", &s_game.raw_history(), sizeof(History)) && s_game.valid();
+    if (!ok) {   // saved before game modes: the same without what State has after the players
+        State &st = s_game.raw_state();
+        memset(&st, 0, sizeof(st));
+        ok = storage_load("state", &st, offsetof(State, mode)) && st.version == 3 &&
+             storage_load("hist", &s_game.raw_history(), sizeof(History));
+        if (ok) s_game.upgrade();
+        ok = ok && s_game.valid();
+    }
     if (!ok) {
-        s_game.new_game(Format::Commander, 4, storage_random());
+        s_game.new_game(Setup(), 4, storage_random());
         s_dirty_game = true;
     }
     s_game.seal();
+    s_setup = s_game.setup();
+    if (s_setup.planes) s_setup.planes = s_plane_sets;
+    if (s_setup.schemes) s_setup.schemes = s_scheme_sets;
     clamp_players();
 }
 
+Setup &session_setup() { return s_setup; }
 Game &session_game() { return s_game; }
+
+uint8_t session_plane_sets() { return s_plane_sets; }
+
+void session_set_plane_sets(uint8_t sets)
+{
+    if (!(sets & PLANE_SETS_ALL)) return;
+    s_plane_sets = sets;
+    if (s_setup.planes) s_setup.planes = sets;   // the deck of the game that is on stays
+    s_dirty_planes = true;
+    s_last_change = storage_millis();
+}
+
+uint8_t session_scheme_sets() { return s_scheme_sets; }
+
+void session_set_scheme_sets(uint8_t sets)
+{
+    if (!(sets & SCHEME_SETS_ALL)) return;
+    s_scheme_sets = sets;
+    if (s_setup.schemes) s_setup.schemes = sets;   // the deck of the game that is on stays
+    s_dirty_schemes = true;
+    s_last_change = storage_millis();
+}
+
+Setup session_custom()
+{
+    Setup su = s_custom;
+    if (su.planes) su.planes = s_plane_sets;
+    if (su.schemes) su.schemes = s_scheme_sets;
+    return su;
+}
+
+void session_set_custom(const Setup &su)
+{
+    if (!is_custom(su) || !memcmp(&su, &s_custom, sizeof(su))) return;
+    s_custom = su;
+    s_dirty_custom = true;
+    s_last_change = storage_millis();
+}
 
 int session_view_players(uint8_t *out, int players)
 {
@@ -205,21 +266,25 @@ void session_settings_dirty() { s_dirty_set = true; }
 
 void session_load_copy(const State &st, const History &h, const uint8_t *origins)
 {
+    const bool other = st.game_id != s_game.state().game_id;
     s_game.raw_state() = st;
     s_game.raw_history() = h;
     memcpy(s_game.raw_origins(), origins, HISTORY_LEN);
+    if (other) s_setup = s_game.setup();
     s_game.seal();
     clamp_players();
     touch_game();
 }
 
-void session_new_game(Format f, int players, int start_life)
+void session_new_game(const Setup &su, int players)
 {
-    if (link_is_client()) { link_on_new_game((uint8_t)f, (uint8_t)players, (int16_t)start_life); return; }   // the host starts it
+    session_set_custom(su);
+    if (link_is_client()) { link_on_new_game(su, (uint8_t)players); return; }   // the host starts it
     bool hits = s_game.state().cmd_dmg_hits_life;
     char names[MAX_PLAYERS][NAME_LEN];
     for (int i = 0; i < MAX_PLAYERS; i++) memcpy(names[i], s_game.player(i).name, NAME_LEN);
-    s_game.new_game(f, players, storage_random(), start_life);
+    s_setup = su;
+    s_game.new_game(su, players, storage_random());
     for (int i = 0; i < MAX_PLAYERS; i++) s_game.set_name(i, names[i]);   // keep names between games
     s_game.set_cmd_dmg_hits_life(hits);
     clamp_players();
@@ -234,6 +299,23 @@ void session_restart()
     s_game.restart(storage_random());
     touch_game();
     link_on_host_change();
+}
+
+void session_match_from(MatchStep step, uint8_t arg, uint8_t origin)
+{
+    if (!s_game.match_step(step, arg, storage_random())) return;
+    if (step == MatchStep::Next && (s_set.turns & TURNS_ON)) {
+        s_game.set_origin(origin);
+        s_game.apply(Change{arg, (uint8_t)Stat::Turn, 1, 1}, storage_millis());
+    }
+    touch_game();
+    link_on_host_change();
+}
+
+void session_match(MatchStep step, uint8_t arg)
+{
+    if (link_is_client()) { link_on_match((uint8_t)step, arg); return; }   // the host does it
+    session_match_from(step, arg, link_origin());
 }
 
 void session_settings_changed()
@@ -278,6 +360,18 @@ void session_save_now()
         storage_save("solo", &s_solo, sizeof(s_solo));
         s_dirty_solo = false;
     }
+    if (s_dirty_planes) {
+        storage_save("planes", &s_plane_sets, 1);
+        s_dirty_planes = false;
+    }
+    if (s_dirty_schemes) {
+        storage_save("schemes", &s_scheme_sets, 1);
+        s_dirty_schemes = false;
+    }
+    if (s_dirty_custom) {
+        storage_save("custom", &s_custom, sizeof(s_custom));
+        s_dirty_custom = false;
+    }
 }
 
 // Leaves the table, erases the saved game and settings, and restarts: the
@@ -285,12 +379,12 @@ void session_save_now()
 void session_factory_reset()
 {
     link_stop();
-    s_dirty_game = s_dirty_set = s_dirty_seats = s_dirty_dim = s_dirty_lock = s_dirty_solo = false;   // nothing may be saved again on the way out
+    s_dirty_game = s_dirty_set = s_dirty_seats = s_dirty_dim = s_dirty_lock = s_dirty_planes = s_dirty_schemes = s_dirty_custom = s_dirty_solo = false;   // nothing may be saved again on the way out
     storage_erase();
     storage_restart();
 }
 
 void session_tick()
 {
-    if ((s_dirty_game || s_dirty_set || s_dirty_seats || s_dirty_dim || s_dirty_lock) && storage_millis() - s_last_change > SAVE_DELAY_MS) session_save_now();
+    if ((s_dirty_game || s_dirty_set || s_dirty_seats || s_dirty_dim || s_dirty_lock || s_dirty_planes || s_dirty_schemes || s_dirty_custom) && storage_millis() - s_last_change > SAVE_DELAY_MS) session_save_now();
 }

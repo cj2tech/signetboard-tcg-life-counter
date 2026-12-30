@@ -8,7 +8,7 @@ Counters a player already has can also be [changed right on their tile](Playing-
 
 ## Damage
 
-- **Poison**: 10 is out.
+- **Poison**: 10 is out, or 15 for a [Two-Headed Giant](Playing-a-Game#two-headed-giant) team of two and 20 for three.
 - **Commander damage**: one tile per opponent. 21 from the same opponent is out. It also
   lowers life, unless you switch that off in **Settings > Game**.
 - **Monarch** and **Initiative**: tap to take it, tap again to give it up. Only one player

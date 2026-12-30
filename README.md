@@ -24,7 +24,14 @@ to eight boards into one game.
 ## Features
 
 - **1 to 8 players**, with every tile turned to face its player
-- **Commander damage, poison, monarch, initiative** and ten more counters
+- **Commander damage, poison, monarch, initiative** and ten more counters. Tap a counter on a tile to change it right there
+- **Six views**, from one player to the whole table. The one-player views also work with the board turned sideways
+- **Quick Play** starts a Standard best of 3 or a Commander game from the title page
+- **Game modes:** Standard with Best of 3 matches, Commander, Two-Headed Giant with teams of two or three that share a life total, and Kingdoms with secret or public roles
+- **Planechase** with the text of 151 plane cards, a deck shuffled for every game and the planar die
+- **Bounty** with the 12 bounty cards, a reward that grows each turn and who claimed them
+- **Archenemy**, one player against the rest or a Supervillain Rumble, with the text of 102 schemes and a list of the ongoing ones
+- **Custom** games that mix the options of every mode
 - **Dungeons** with a map of each room
 - **Undo and full history** for every change
 - **Turn tracker** with a timer and an optional time alert
@@ -132,7 +139,8 @@ This builds the firmware and puts it on the board. The first time, it downloads 
 1 GB of tools.
 
 If the board is not found, hold **BOOT**, tap **RESET**, release **BOOT**, and upload
-again. Boards that link together should all run the same version.
+again. Boards that link together should all run the same version. The wiki lists
+which [versions can link](https://github.com/cj2tech/signetboard-tcg-life-counter/wiki/Linking-Boards#compatible-versions).
 
 To work on the code, start with [How the code is organized](docs/code.md).
 

@@ -471,6 +471,43 @@ static void dungeon_page_cb(lv_event_t *)   // the Dungeons button: opens the du
     ui_player_panel_open_dungeon(s_player, s_rot);
 }
 
+// Kingdoms: their role. A secret one only while the button is held.
+static lv_obj_t *s_role;
+static bool      s_role_on;
+
+static void role_show(bool on)
+{
+    const Role r = session_game().role(s_player);
+    lv_obj_t *ic = lv_obj_get_child(s_role, 0), *l = lv_obj_get_child(s_role, 1);
+    s_role_on = on;
+    lv_obj_set_style_text_font(ic, on ? &font_role_24 : &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_color(ic, on ? ui_role_color(r) : theme::text(), 0);
+    lv_label_set_text(ic, on ? ui_role_icon(r) : LV_SYMBOL_EYE_CLOSE);
+    lv_label_set_text(l, on ? ROLE_CARDS[(int)r].name : "Hold to see your role");
+    ui_rot_dirty(s_role);
+}
+
+static void build_role(lv_obj_t *list, int h)
+{
+    const bool known = session_game().role_known(s_player);
+    lv_obj_t *b = s_role = theme::button(list, nullptr, lv_pct(100), h, nullptr, nullptr);
+    if (known) lv_obj_clear_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_flex_flow(b, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(b, 10, 0);
+    theme::label(b, "", &lv_font_montserrat_18, theme::text());
+    theme::label(b, "", &lv_font_montserrat_16, theme::text());
+    role_show(known);
+    if (known) s_role = nullptr;      // nothing changes it
+}
+
+void ui_player_panel_tick()
+{
+    if (!s_backdrop || !s_role) return;
+    const bool held = lv_obj_has_state(s_role, LV_STATE_PRESSED);
+    if (held != s_role_on) role_show(held);
+}
+
 void ui_player_panel_open(int player, int rot)
 {
     open_page(player, rot, PAGE_DAMAGE);
@@ -491,6 +528,7 @@ static void open_page(int player, int rot, uint8_t page)
     s_rot = rot;
     s_page = page;
     s_row_count = 0;
+    s_role = nullptr;
     int n = g.num_players();
     s_row_h = n >= 7 ? 36 : 42;   // 7-8 players: 7 commander rows must fit a turned panel
     bool landscape = (rot == 90 || rot == 270);
@@ -630,19 +668,25 @@ static void open_page(int player, int rot, uint8_t page)
         lv_obj_update_layout(box);
         int lw = lv_obj_get_content_width(list), lh = lv_obj_get_content_height(list);
         const int gap = 6;
+        if (g.kingdom() && (g.role_known(player) || ui_role_ours(player))) {
+            build_role(list, s_row_h);
+            lh -= s_row_h + gap;
+        }
         add_holder_btn(list, Stat::Monarch, (lw - gap) / 2);
         add_holder_btn(list, Stat::Initiative, (lw - gap) / 2);
 
         bool cmd = g.is_commander() && n > 1;
-        int k = 1 + (cmd ? n - 1 : 0);
+        int k = 1 + (cmd ? n - g.side_size(player) : 0);
         int cols = landscape ? (k <= 4 ? LV_MAX(k, 2) : k <= 6 ? 3 : 4) : 2;
         int rows = (k + cols - 1) / cols;
         int tw = (lw - gap * (cols - 1)) / cols;
         int th = LV_MIN(74, (lh - s_row_h - gap - gap * (rows - 1)) / rows);   // label right over the number
-        add_tile(list, "Poison", lv_color_hex(0x3E8E2F), Stat::Poison, 0, tw, th);
+        char pt[16] = "Poison (off)";
+        if (g.poison_counts()) snprintf(pt, sizeof pt, g.poison_lethal() == POISON_LETHAL ? "Poison" : "Poison (%d)", g.poison_lethal());
+        add_tile(list, pt, lv_color_hex(0x3E8E2F), Stat::Poison, 0, tw, th);
         if (cmd) {
             for (int s = 0; s < n; s++) {
-                if (s == player) continue;
+                if (g.same_team(s, player)) continue;
                 add_tile(list, g.player(s).name, theme::player(g.player(s).color), Stat::CmdDmg, s, tw, th);
             }
         }
@@ -663,7 +707,7 @@ void ui_player_panel_refresh()
         Stat st = (Stat)r.stat;
         switch (st) {
         case Stat::Life:   v = p.life; if (v <= 0) c = theme::bad(); break;
-        case Stat::Poison: v = p.poison; if (v >= POISON_LETHAL) c = theme::bad(); break;
+        case Stat::Poison: v = p.poison; if (v >= session_game().poison_lethal()) c = theme::bad(); break;
         case Stat::CmdDmg: v = p.cmd_dmg[r.source]; if (v >= CMD_DMG_LETHAL) c = theme::bad(); break;
         case Stat::Monarch:    v = g.monarch(); break;
         case Stat::Initiative: v = g.initiative(); break;
@@ -709,7 +753,7 @@ void ui_player_panel_close()
     if (s_backdrop) {
         lv_obj_del_async(s_backdrop);   // may be closing from inside its own button event
         ui_rot_only(nullptr);
-        s_backdrop = nullptr;
+        s_backdrop = s_role = nullptr;
     }
     s_player = -1;
     session_game().seal();

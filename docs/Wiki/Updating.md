@@ -28,7 +28,8 @@ This needs no Wi-Fi network.
 If the boards are [linked](Linking-Boards), they leave the table meanwhile and come back
 when it is done.
 
-> Update every board that you link. They should all run the same version.
+> Update every board that you link. Some versions can't link with each other: see
+> [Compatible versions](Linking-Boards#compatible-versions).
 
 ## Over USB
 

@@ -90,6 +90,7 @@ uint8_t link_want();          // this board's LINK_W_* (host: AUTO or MANUAL for
 // Lobby: every board (the host too) picks its own players; joined boards
 // wait until the host taps Start game. After that, boards that join go
 // straight in.
+uint8_t link_role_players(int players);                    // Kingdoms: whose secret role this board shows, as bits
 int     link_view_players(int players, uint8_t *out);     // this board's share of a new game, 0 = not linked
 void    link_set_players(uint8_t want, uint8_t mask);   // this board: LINK_W_*, mask for LINK_W_MANUAL
 bool    link_started();
@@ -139,7 +140,8 @@ uint8_t link_pick_asker();                    // host, at LINK_EV_PICK: the boar
 // Called by session.cpp only.
 void link_on_change(const game::Change &c);
 void link_on_undo();
-void link_on_new_game(uint8_t format, uint8_t players, int16_t start_life);
+void link_on_new_game(const game::Setup &su, uint8_t players);
+void link_on_match(uint8_t step, uint8_t arg);
 void link_on_restart();
 void link_on_rule(bool cmd_dmg_hits_life);
 void link_on_settings();      // turn tracker switches are shared by the table

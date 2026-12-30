@@ -13,6 +13,9 @@ LV_FONT_DECLARE(font_counters_18);   // initiative only
 LV_FONT_DECLARE(font_counters_20);   // initiative only
 LV_FONT_DECLARE(font_counters_24);
 LV_FONT_DECLARE(font_icons_24);
+LV_FONT_DECLARE(font_role_14);   // the roles of Kingdoms, ICON_KING and on
+LV_FONT_DECLARE(font_role_24);
+LV_FONT_DECLARE(font_role_72);
 LV_IMG_DECLARE(img_warn_red);     // warning sign: red shape + white parts (alpha masks)
 LV_IMG_DECLARE(img_warn_white);
 LV_FONT_DECLARE(font_bold_19);   // Montserrat Bold, ASCII: warnings
@@ -52,6 +55,11 @@ LV_FONT_DECLARE(font_bold_19);   // Montserrat Bold, ASCII: warnings
 #define ICON_LOCK     "\xEF\x80\xA3"   // network with a password
 #define ICON_TOOLS    "\xEF\x9F\x99"   // wrench + screwdriver (menu Tools group)
 #define ICON_USERS    "\xEF\x83\x80"   // game: players, format (menu tab)
+#define ICON_KING     "\xEF\x90\xBF"   // chess king. These five: font_role_14, 24 and 72 only
+#define ICON_KNIGHT   "\xEF\x91\x81"   // chess knight
+#define ICON_BANDIT   "\xEF\x9B\xBA"   // mask
+#define ICON_ASSASSIN "\xEF\x88\x9B"   // hat and glasses
+#define ICON_USURPER  "\xEF\x9B\x9E"   // raised fist
 #define ICON_MANA     "\xEE\x98\x80"   // white mana sun, from the Mana font (menu tab, 24 px only)
 
 namespace theme {

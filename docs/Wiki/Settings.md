@@ -2,25 +2,46 @@ Tap the menu button, then **Settings**. The tabs are along the bottom.
 
 ## Game
 
-![The Game tab](images/settings-game.png)
+![The Game tab, its game mode part, and the Change view page](images/settings-game.png)
 
 | Setting | What it does |
 |---|---|
-| Who goes first? | Picks a random player |
+| Who goes first? | Picks a random player. In Kingdoms it is the King, and against one archenemy the archenemy |
 | Reset life | Starts over with the same players and rules |
-| New game | Asks for the players, starting life, view and seating, then [starts](Playing-a-Game#starting-a-game) |
+| New game | Starts the game mode picked below. Asks for the players, starting life, view and seating, then [starts](Playing-a-Game#starting-a-game) |
 | End game | Clears the game and goes to the [title page](Playing-a-Game#title-page). On a [host](Linking-Boards), it ends on every linked board |
-| View | How many players this board shows ([views](Playing-a-Game)) |
-| This device is | The player this board belongs to |
-| Turn the board | Single and Focus: upright, or turned to the left or right |
-| Change seating | Who sits where. The game goes on. Not shown with one tile |
-| Starting life total | 20, 30, 40, or any number up to 999, for the next new game |
-| Players | 1 to 8. Tap a number to start a new game with that many players |
-| Commander damage | Tracks it. 40 life turns this on; 20 and 30 turn it off |
-| Commander damage also lowers life | On is the official rule |
-| Turns | [Turn tracker, timer and alert](Playing-a-Game) |
+| Players | 1 to 8. Pick a number to start a new game with that many players. Kingdoms: 5 or 6, Archenemy: 3 to 8. Not shown for Two-Headed Giant |
+| Current view | How many players this board shows ([views](Playing-a-Game#views)) |
+| Change view | Opens a page to pick the view, and the settings in the next table |
+| Game mode | Opens the list of modes. The options under it change with the mode |
+| Starting life | 20, 30, 40, or any number up to 999. Against one archenemy it is under the archenemy's life. More for [teams](Playing-a-Game#two-headed-giant) |
+| Teams of two, Teams of three | With Two-Headed Giant, and with Teams in Custom |
+| Free for all, Teams | Custom only: [who plays against whom](Playing-a-Game#custom). Each option of the other modes opens under its switch while it is on |
+| Roles | With Kingdoms: [secret or public](Playing-a-Game#kingdoms) |
+| The King's starting life | With Kingdoms: 40, 50, 60, or any number up to 999 |
+| Best of 3 | Standard and Custom: a [match](Playing-a-Game#best-of-3) for two players |
+| Commander damage | Tracks it. Not shown in Standard and Two-Headed Giant, which has a mode for each |
+| Commander damage also lowers life | All modes with commander damage. On is the official rule |
+| Death from Poison | Custom only: off, 10, 15 or 20 |
+| Plane card sets | With Planechase. Which cards are in the deck of the next game |
+| One player / Everyone | With Archenemy: [one player](Playing-a-Game#archenemy) against the others, or a Supervillain Rumble |
+| Archenemy's life | With one archenemy: their starting life. The row above it picks who it is |
+| Team's life | With one archenemy: what the others start with and share, 60 as usual. Without commander damage each has their own, and it says The others' life |
+| Scheme card sets | With Archenemy. Which schemes are in the deck of the next game |
+| Turns | [Turn tracker, timer and alert](Playing-a-Game#turn-tracker) |
 
-Starting life and commander damage only count from the next new game.
+The mode, starting life and commander damage only count from the next new game. The board says
+so while they differ from the game that is on.
+
+On the **Change view** page:
+
+| Setting | What it does |
+|---|---|
+| Solo, Focus, Duo, Trio, Quad, All | The [view](Playing-a-Game#views) |
+| This device is | The player this board belongs to |
+| Opponent | Duo only: the other player |
+| Turn the board | Solo and Focus: upright, or turned to the left or right |
+| Change seating | Who sits where. The game goes on. Not shown with one tile |
 
 ## Device
 

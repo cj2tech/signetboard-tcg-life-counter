@@ -15,27 +15,11 @@ using namespace game;
 
 static lv_obj_t *s_menu;
 static lv_obj_t *s_hist_list;
-static lv_obj_t *s_fmt_btns[4], *s_cmd_sw, *s_custom;
-static lv_obj_t *s_local_dd, *s_opp_dd, *s_opp_row;
+static lv_obj_t *s_fmt_btns[4], *s_custom, *s_next_lbl;
+static lv_obj_t *s_players_dd, *s_view_lbl;   // Basic settings
 static lv_obj_t *s_bat_lbl, *s_bat_fill;   // Device tab: battery bar
 static lv_timer_t *s_bat_timer;
-static lv_obj_t *s_seat_btn, *s_solo_btn;
-static uint8_t   s_pending_format;
 static uint8_t   s_pending_players;
-static int16_t   s_pending_life;
-static const int16_t LIFE_CHOICES[3] = {20, 30, 40};
-
-static const char *const PLAYER_MAP[] = {"1", "2", "3", "4", "\n", "5", "6", "7", "8", ""};
-static const char *const VIEW_MAP[] = {"Single", "Duo", "Focus", "\n", "Trio", "Quad", "All", ""};
-static const uint8_t VIEW_OF_BTN[6] = {(uint8_t)ViewMode::Single, (uint8_t)ViewMode::Double, (uint8_t)ViewMode::Single, (uint8_t)ViewMode::Trio,
-                                       (uint8_t)ViewMode::Quad, (uint8_t)ViewMode::Table};
-static constexpr int VIEW_FOCUS = 2;   // the Single view with Settings::focus on
-static int btn_of_view(const Settings &st)
-{
-    if (st.view == (uint8_t)ViewMode::Single) return st.focus ? VIEW_FOCUS : 0;
-    for (int i = 1; i < 6; i++) if (VIEW_OF_BTN[i] == st.view) return i;
-    return 5;
-}
 
 // ---------------------------------------------------------------- helpers
 
@@ -60,7 +44,7 @@ static lv_obj_t *section(lv_obj_t *page, const char *title)
     return box;
 }
 
-static lv_obj_t *row(lv_obj_t *parent, int h)
+lv_obj_t *ui_row(lv_obj_t *parent, int h)
 {
     lv_obj_t *r = lv_obj_create(parent);
     theme::plain(r);
@@ -70,6 +54,8 @@ static lv_obj_t *row(lv_obj_t *parent, int h)
     lv_obj_set_style_pad_column(r, 8, 0);
     return r;
 }
+
+static lv_obj_t *row(lv_obj_t *parent, int h) { return ui_row(parent, h); }
 
 static void style_btnm(lv_obj_t *m)
 {
@@ -86,18 +72,6 @@ static void style_btnm(lv_obj_t *m)
     lv_obj_set_style_text_font(m, &lv_font_montserrat_18, LV_PART_ITEMS);
     lv_obj_set_style_radius(m, theme::rad(10), LV_PART_ITEMS);
     lv_obj_set_style_shadow_width(m, 0, LV_PART_ITEMS);
-}
-
-static void fill_player_dropdown(lv_obj_t *dd, int selected)
-{
-    const Game &g = session_game();
-    char opts[MAX_PLAYERS * (NAME_LEN + 1)] = "";
-    for (int i = 0; i < g.num_players(); i++) {
-        if (i) strcat(opts, "\n");
-        strcat(opts, g.player(i).name);
-    }
-    lv_dropdown_set_options(dd, opts);
-    lv_dropdown_set_selected(dd, selected);
 }
 
 static const char *stat_name(uint8_t st)
@@ -143,8 +117,28 @@ static void fill_history()
             else if (!to)          snprintf(buf, sizeof(buf), "%s  left %s", who, from_d ? from_d->name : "the dungeon");
             else if (!e->source)   snprintf(buf, sizeof(buf), "%s  entered %s", who, dungeon(dungeon_of((uint8_t)e->after))->name);
             else                   snprintf(buf, sizeof(buf), "%s  dungeon: %s", who, to->name);
+        } else if (e->stat == (uint8_t)Stat::Plane) {
+            lv_obj_set_style_bg_color(dot, theme::accent(), 0);   // the whole table's
+            const int a = e->after & 0xFF, b = e->after >> 8 & 0xFF;
+            if (e->after == -1 || a >= PLANE_COUNT) snprintf(buf, sizeof(buf), "Plane cards put on the bottom");
+            else if (b < PLANE_COUNT) snprintf(buf, sizeof(buf), "Planes: %s, %s", PLANE_CARDS[a].name, PLANE_CARDS[b].name);
+            else snprintf(buf, sizeof(buf), "%s: %s", plane_is_phenomenon(a) ? "Phenomenon" : "Plane", PLANE_CARDS[a].name);
+        } else if (e->stat == (uint8_t)Stat::Bounty) {
+            const char *name = BOUNTY_CARDS[(e->after & 0xFF) % BOUNTY_COUNT].name;
+            if (e->delta == BOUNTY_CLAIM) snprintf(buf, sizeof(buf), "%s  claimed %s", g.player(e->player).name, name);
+            else {
+                lv_obj_set_style_bg_color(dot, theme::accent(), 0);
+                if (e->after >> 8 > 1) snprintf(buf, sizeof(buf), "Bounty unclaimed: level %d", e->after >> 8);
+                else snprintf(buf, sizeof(buf), "Bounty: %s", name);
+            }
+        } else if (e->stat == (uint8_t)Stat::Scheme) {
+            const char *name = e->after >= 0 && e->after < SCHEME_COUNT ? SCHEME_CARDS[e->after].name : "";
+            snprintf(buf, sizeof(buf), e->delta == SCHEME_NEXT ? "%s  scheme: %s" : "%s  abandoned %s", ui_side_name(e->player), name);
+        } else if (e->stat == (uint8_t)Stat::Role) {
+            if (e->hit_life) snprintf(buf, sizeof(buf), "%s  took the crown from %s", g.player(e->player).name, g.player(e->source).name);
+            else snprintf(buf, sizeof(buf), "%s  the King fell", g.player(e->player).name);
         } else if (e->stat == (uint8_t)Stat::Turn) {
-            if (e->after) snprintf(buf, sizeof(buf), "Turn %d:  %s", (e->after - 1) / g.num_players() + 1, g.player(e->player).name);
+            if (e->after) snprintf(buf, sizeof(buf), "Turn %d:  %s", g.round_of(e->after), ui_side_name(e->player));
             else snprintf(buf, sizeof(buf), "Turn tracker reset");
         } else if (is_holder((Stat)e->stat)) {
             const char *what = e->stat == (uint8_t)Stat::Monarch ? "the monarch" : "the initiative";
@@ -175,48 +169,84 @@ static void hist_undo_cb(lv_event_t *)
 
 // ---------------------------------------------------------------- game tab
 
-// Starting life: 20 / 30 / 40 / Custom, plus whether commander damage is
-// tracked (picking 40 turns it on, 20 or 30 off; the switch can change it).
+// The mode and its options are for the next new game (session_setup()); a line
+// says so while they differ from the game that is on.
+static void mode_picked();
+static void page_again() { lv_async_call([](void *) { mode_picked(); }, nullptr); }   // from one of its own buttons
+static void custom_open(int16_t *life, const char *title);
+
+static bool s_match_sent;
+static void refresh_next()
+{
+    const Setup su = setup_for(session_setup(), session_game().num_players()), now = session_game().setup();
+    const bool match = can_best_of_3(su.mode, session_game().num_players());
+    const bool kings = has_roles(su);
+    const bool same = su.mode == now.mode && custom_sides(su) == custom_sides(now) && su.life == now.life && su.cmd_dmg == now.cmd_dmg && team_size(su) == team_size(now) && su.poison == now.poison && (!match || su.best_of_3 == now.best_of_3) && su.planes == now.planes && su.bounty == now.bounty && (kings ? su.open_roles == now.open_roles && su.arch_life == now.arch_life : su.schemes == now.schemes) && (arch_on(su) ? su.arch == now.arch && su.arch_life == now.arch_life : !now.arch) && players_fit(su, session_game().num_players());
+    if (same || s_match_sent) lv_obj_add_flag(s_next_lbl, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_clear_flag(s_next_lbl, LV_OBJ_FLAG_HIDDEN);
+}
+
+// Starting life: 20 / 30 / 40 / Custom
 static void refresh_format_btns()
 {
     int sel = 3;
-    for (int i = 0; i < 3; i++) if (s_pending_life == LIFE_CHOICES[i]) sel = i;
+    for (int i = 0; i < 3; i++) if (session_setup().life == life_choice(session_setup(), i)) sel = i;
     for (int i = 0; i < 4; i++) {
         if (i == sel) lv_obj_add_state(s_fmt_btns[i], LV_STATE_CHECKED);
         else lv_obj_clear_state(s_fmt_btns[i], LV_STATE_CHECKED);
     }
     lv_obj_t *cl = lv_obj_get_child(s_fmt_btns[3], 0);
-    if (sel == 3) lv_label_set_text_fmt(cl, "%d", s_pending_life);
+    if (sel == 3) lv_label_set_text_fmt(cl, "%d", session_setup().life);
     else lv_label_set_text(cl, "Custom");
-    if (s_pending_format) lv_obj_add_state(s_cmd_sw, LV_STATE_CHECKED);
-    else lv_obj_clear_state(s_cmd_sw, LV_STATE_CHECKED);
+    refresh_next();
 }
 
 static void life_choice_cb(lv_event_t *e)
 {
-    s_pending_life = LIFE_CHOICES[(uintptr_t)lv_event_get_user_data(e)];
-    s_pending_format = s_pending_life >= 40;
+    session_setup().life = (int16_t)life_choice(session_setup(), (int)(uintptr_t)lv_event_get_user_data(e));
     refresh_format_btns();
     ui_sound_click();
 }
 
 static void cmd_sw_cb(lv_event_t *e)
 {
-    s_pending_format = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
+    {
+        FollowLife f(session_setup());
+        session_setup().cmd_dmg = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
+    }
+    refresh_format_btns();
+    if (session_setup().arch) page_again();   // the others share their life with it on
+    ui_sound_click();
+}
+
+// Best of 3 works at once for a game it fits: it is game 1 then.
+static void match_now(bool on)
+{
+    if (session_setup().mode == session_game().state().mode) session_match(on ? MatchStep::On : MatchStep::Off);
+    s_match_sent = link_is_client();       // the host's answer is on its way
+    refresh_next();
+    if (!link_is_client()) ui_rebuild_async();
+}
+
+static void best_of_3_cb(lv_event_t *e)
+{
+    session_setup().best_of_3 = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
+    match_now(session_setup().best_of_3);
     ui_sound_click();
 }
 
 // Custom: a small box with the number and -10 -1 +1 +10
 static lv_obj_t *s_custom_lbl;
-static void custom_show() { if (s_custom_lbl) lv_label_set_text_fmt(s_custom_lbl, "%d", s_pending_life); }
+static int16_t  *s_custom_life;       // the one it changes
+static void custom_show() { if (s_custom_lbl) lv_label_set_text_fmt(s_custom_lbl, "%d", *s_custom_life); }
 
 static void custom_step_cb(lv_event_t *e)
 {
     int d = (int)(intptr_t)lv_event_get_user_data(e);
-    int v = s_pending_life + d;
+    int v = *s_custom_life + d;
     if (v < 1) v = 1;
     if (v > 999) v = 999;
-    s_pending_life = (int16_t)v;
+    *s_custom_life = (int16_t)v;
     custom_show();
     ui_sound_click();
 }
@@ -224,13 +254,16 @@ static void custom_step_cb(lv_event_t *e)
 static void custom_close_cb(lv_event_t *)
 {
     if (s_custom) { lv_obj_del(s_custom); s_custom = nullptr; s_custom_lbl = nullptr; }
-    refresh_format_btns();
+    if (s_custom_life == &session_setup().life && !arch_on(session_setup())) refresh_format_btns();
+    else page_again();
     ui_sound_click();
 }
 
-static void custom_cb(lv_event_t *)
+static void custom_cb(lv_event_t *) { ui_sound_click(); custom_open(&session_setup().life, "Starting life total"); }
+
+static void custom_open(int16_t *life, const char *title)
 {
-    ui_sound_click();
+    s_custom_life = life;
     s_custom = lv_obj_create(lv_layer_top());
     theme::plain(s_custom);
     lv_obj_set_size(s_custom, 320, 480);
@@ -249,7 +282,7 @@ static void custom_cb(lv_event_t *)
     lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(box, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(box, 10, 0);
-    lv_obj_t *t = theme::label(box, "Starting life total", &lv_font_montserrat_18, theme::text());
+    lv_obj_t *t = theme::label(box, title, &lv_font_montserrat_18, theme::text());
     lv_obj_set_width(t, lv_pct(100));
     s_custom_lbl = theme::label(box, "", &lv_font_montserrat_48, theme::text());
     lv_obj_set_width(s_custom_lbl, lv_pct(100));
@@ -266,15 +299,25 @@ static void custom_cb(lv_event_t *)
 }
 
 static void ask(const char *title, const char *text, uintptr_t what);
+// The number of players changes with the new game, so the list goes back to the game that is on.
+static void show_players()
+{
+    const int first = players_min(session_setup()), now = session_game().num_players();
+    if (players_fit(session_setup(), now)) { lv_dropdown_set_text(s_players_dd, nullptr); lv_dropdown_set_selected(s_players_dd, now - first); return; }
+    static char t[4];
+    snprintf(t, sizeof t, "%d", now);
+    lv_dropdown_set_text(s_players_dd, t);     // not a number this mode can be played with
+}
+
 static void players_cb(lv_event_t *e)
 {
-    lv_obj_t *m = lv_event_get_target(e);
-    s_pending_players = (uint8_t)(lv_btnmatrix_get_selected_btn(m) + 1);
-    lv_btnmatrix_set_btn_ctrl(m, session_game().num_players() - 1, LV_BTNMATRIX_CTRL_CHECKED);   // changes with the new game
+    s_pending_players = (uint8_t)(lv_dropdown_get_selected(lv_event_get_target(e)) + players_min(session_setup()));
+    show_players();
     ui_sound_click();
+    if (s_pending_players == session_game().num_players()) return;
     char txt[64];
     snprintf(txt, sizeof(txt), "%d player%s, %d life. The current game is lost.", s_pending_players,
-             s_pending_players == 1 ? "" : "s", s_pending_life);
+             s_pending_players == 1 ? "" : "s", setup_for(session_setup(), s_pending_players).life);
     ask("Start new game?", txt, 2);
 }
 
@@ -285,8 +328,8 @@ static void confirm_cb(lv_event_t *e)
     uintptr_t what = (uintptr_t)lv_event_get_user_data(e);
     lv_msgbox_close(mbox);
     if (!yes) return;
-    if (what == 0) { ui_start_new(s_pending_life, s_pending_format); return; }
-    if (what == 2) { ui_start_players(s_pending_players, s_pending_life, s_pending_format); return; }
+    if (what == 0) { ui_start_new(); return; }
+    if (what == 2) { ui_start_players(s_pending_players, session_setup()); return; }
     if (what == 3) { ui_end_game(); return; }
     session_restart();
     ui_menu_close();
@@ -334,77 +377,25 @@ static void title_cb(lv_event_t *)
     ui_title_open();
 }
 
-static void seating_cb(lv_event_t *)
-{
-    ui_sound_click();
-    ui_seating_open();
-}
-
 static void restart_cb(lv_event_t *) { ask("Reset totals?", "Same players and format, back to starting life.", 1); }
 
 static void end_cb(lv_event_t *)
 {
     ui_sound_click();
+    if (ui_match_end()) return;      // best of 3: who won this game?
     ask("End game?", link_status() == LinkStatus::Hosting && link_boards() > 1 ? "The game ends on every linked board."
                      : link_is_client() ? "This board leaves the table. The others keep playing." : "The current game is lost.", 3);
 }
 
-static void solo_turn_cb(lv_event_t *) { ui_sound_click(); ui_solo_turn_open(); }   // Single and Focus
+static void show_view() { if (s_view_lbl) lv_label_set_text(s_view_lbl, ui_view_name()); }
+static void view_open_cb(lv_event_t *) { ui_sound_click(); ui_view_open(show_view); }
 
-static void refresh_view_rows()
-{
-    const Settings &st = session_settings();
-    ViewMode v = (ViewMode)st.view;
-    fill_player_dropdown(s_local_dd, st.local_player);
-    fill_player_dropdown(s_opp_dd, st.opponent);
-    uint8_t shown[MAX_PLAYERS];
-    const bool solo = session_view_players(shown) <= 1;
-    if (!solo) lv_obj_clear_flag(s_seat_btn, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(s_seat_btn, LV_OBJ_FLAG_HIDDEN);   // one tile: nothing to choose
-    if (solo) lv_obj_clear_flag(s_solo_btn, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(s_solo_btn, LV_OBJ_FLAG_HIDDEN);
-    if (v == ViewMode::Double) lv_obj_clear_flag(s_opp_row, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(s_opp_row, LV_OBJ_FLAG_HIDDEN);
-}
-
-static void view_cb(lv_event_t *e)
-{
-    lv_obj_t *m = lv_event_get_target(e);
-    uint16_t b = lv_btnmatrix_get_selected_btn(m);
-    if (b >= 6) return;
-    session_settings().view = VIEW_OF_BTN[b];
-    if (VIEW_OF_BTN[b] == (uint8_t)ViewMode::Single) session_settings().focus = b == VIEW_FOCUS;
-    session_settings_changed();
-    ui_rebuild();
-    refresh_view_rows();
-    ui_sound_click();
-    if (VIEW_OF_BTN[b] == (uint8_t)ViewMode::Single) ui_solo_turn_open();
-}
-
-static void local_cb(lv_event_t *e)
-{
-    Settings &st = session_settings();
-    st.local_player = (uint8_t)lv_dropdown_get_selected(lv_event_get_target(e));
-    session_settings_changed();
-    ui_rebuild();
-    refresh_view_rows();
-}
-
-static void opp_cb(lv_event_t *e)
-{
-    Settings &st = session_settings();
-    st.opponent = (uint8_t)lv_dropdown_get_selected(lv_event_get_target(e));
-    session_settings_changed();
-    ui_rebuild();
-    refresh_view_rows();
-}
-
-static lv_obj_t *player_dropdown(lv_obj_t *parent, lv_event_cb_t cb)
+lv_obj_t *ui_dropdown(lv_obj_t *parent, int w, lv_event_cb_t cb)
 {
     lv_obj_t *dd = lv_dropdown_create(parent);
     touch_guard(dd);
     theme::dropdown_text(dd);
-    lv_obj_set_width(dd, 160);
+    lv_obj_set_width(dd, w);
     lv_obj_set_style_bg_color(dd, theme::surface_hi(), 0);
     lv_obj_set_style_text_color(dd, theme::text(), 0);
     lv_obj_set_style_border_width(dd, 0, 0);
@@ -413,22 +404,86 @@ static lv_obj_t *player_dropdown(lv_obj_t *parent, lv_event_cb_t cb)
     return dd;
 }
 
-static lv_obj_t *switch_row(lv_obj_t *tab, const char *text, bool on, lv_event_cb_t cb);
+// A box that only says something, next to others in a row.
+static lv_obj_t *info_box(lv_obj_t *r, const char *text, int w, const lv_font_t *f)
+{
+    lv_obj_t *b = lv_obj_create(r);
+    theme::plain(b);
+    lv_obj_set_size(b, w, 44);
+    lv_obj_set_style_radius(b, theme::rad(10), 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_mix(theme::text_dim(), theme::surface(), 110), 0);
+    lv_obj_t *l = theme::label(b, text, f, theme::text());
+    lv_obj_center(l);
+    return l;
+}
+
+static lv_obj_t *switch_row(lv_obj_t *tab, const char *text, bool on, lv_event_cb_t cb) { return ui_switch_row(tab, text, on, cb, 0); }
 
 static void build_turn_rows(lv_obj_t *tab);
 static void cmd_life_cb(lv_event_t *e);
+
+// The mode, which opens the list of modes, then what goes with it.
+static void mode_open_cb(lv_event_t *) { ui_sound_click(); ui_mode_open(mode_picked); }
+
+static void build_mode(lv_obj_t *page)
+{
+    const Setup &su = session_setup();
+    lv_obj_t *box = section(page, "GAME MODE");
+    lv_obj_t *b = theme::button(box, nullptr, lv_pct(100), 54, mode_open_cb, nullptr);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    lv_obj_align(theme::label(b, ui_mode_name(su), &lv_font_montserrat_16, theme::text()), LV_ALIGN_LEFT_MID, 12, -10);
+    lv_obj_align(theme::label(b, ui_mode_text(su), &lv_font_montserrat_14, theme::text_dim()), LV_ALIGN_LEFT_MID, 12, 11);
+    lv_obj_align(theme::label(b, LV_SYMBOL_RIGHT, &lv_font_montserrat_16, theme::text_dim()), LV_ALIGN_RIGHT_MID, -12, 0);
+    s_next_lbl = theme::label(box, "These start with the next new game", &lv_font_montserrat_14, theme::accent());
+
+    char title[40];
+    snprintf(title, sizeof title, "%s OPTIONS", ui_mode_name(su));
+    for (char *c = title; *c; c++) if (*c >= 'a' && *c <= 'z') *c -= 32;
+    box = section(page, title);
+    const bool custom = is_custom(su), kings = has_roles(su), arch = su.mode == (uint8_t)Mode::Archenemy;
+    s_match_sent = s_match_sent && link_is_client();
+    ui_options_use({&session_setup(), false, page_again, match_now, custom_open, session_set_cmd_dmg_hits_life, session_game().state().cmd_dmg_hits_life != 0});
+    if (custom) ui_options_sides(box);
+    if (su.mode == (uint8_t)Mode::TwoHeaded) ui_options_team_size(box);
+    if (arch) ui_options_arch(box);
+    if (kings && !custom) ui_options_roles(box);
+    lv_obj_t *ll = theme::label(box, kings ? "Everyone else's starting life" : "Starting life", &lv_font_montserrat_16, theme::text());
+    lv_obj_t *r = row(box, 50);
+    if (arch_on(su)) {                             // it is next to the archenemy's
+        lv_obj_add_flag(ll, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(r, LV_OBJ_FLAG_HIDDEN);
+    }
+    for (int i = 0; i < 4; i++) {
+        char t[8] = "Custom";
+        if (i < 3) snprintf(t, sizeof t, "%d", life_choice(su, i));
+        s_fmt_btns[i] = theme::button(r, t, 10, 46, i < 3 ? life_choice_cb : custom_cb, (void *)(uintptr_t)i);
+        lv_obj_set_style_text_font(lv_obj_get_child(s_fmt_btns[i], 0), i < 3 ? &lv_font_montserrat_20 : &lv_font_montserrat_18, 0);
+        lv_obj_set_flex_grow(s_fmt_btns[i], i < 3 ? 2 : 3);
+    }
+    if (custom) ui_options_custom(box);
+    else {
+        if (su.mode == (uint8_t)Mode::Standard) switch_row(box, "Best of 3 (two players)", su.best_of_3, best_of_3_cb);
+        else {
+            const bool heads = su.mode == (uint8_t)Mode::TwoHeaded;     // two modes, with it and without
+            if (!heads) switch_row(box, "Commander damage", su.cmd_dmg, cmd_sw_cb);
+            if (!heads || su.cmd_dmg) switch_row(box, "Commander damage also lowers life", session_game().state().cmd_dmg_hits_life, cmd_life_cb);
+        }
+        if (su.planes) ui_options_planes(box);
+        if (su.schemes) ui_options_schemes(box);
+    }
+    refresh_format_btns();
+}
 
 static lv_color_t reset_red() { return lv_color_hex(0x9B1C1C); }
 
 static void build_game_tab(lv_obj_t *tab)
 {
     const Game &g = session_game();
-    s_pending_format = g.state().format;
     s_pending_players = (uint8_t)g.num_players();
-    s_pending_life = g.state().start_life;
 
     // Game actions first: who starts, then reset / new game side by side.
-    // New game uses the starting life picked further down, and asks for the players and seating.
+    // New game starts from the mode and life picked further down, and asks for the players and seating.
     theme::button(tab, "Who goes first?", lv_pct(100), 48, first_cb, nullptr);
     lv_obj_t *r = row(tab, 48);
     lv_obj_t *rl = theme::button(r, "Reset life", 10, 48, restart_cb, nullptr);
@@ -443,55 +498,28 @@ static void build_game_tab(lv_obj_t *tab)
     lv_obj_set_style_text_color(lv_obj_get_child(eg, 0), lv_color_white(), 0);
 
     lv_obj_t *page = tab;
-    tab = section(page, "VIEW");
-    lv_obj_t *vm = lv_btnmatrix_create(tab);
-    lv_btnmatrix_set_map(vm, (const char **)VIEW_MAP);
-    lv_btnmatrix_set_btn_ctrl_all(vm, LV_BTNMATRIX_CTRL_CHECKABLE | LV_BTNMATRIX_CTRL_CLICK_TRIG);
-    lv_btnmatrix_set_one_checked(vm, true);
-    lv_btnmatrix_set_btn_ctrl(vm, btn_of_view(session_settings()), LV_BTNMATRIX_CTRL_CHECKED);
-    lv_obj_set_size(vm, lv_pct(100), 100);
-    style_btnm(vm);
-    lv_obj_add_event_cb(vm, view_cb, LV_EVENT_VALUE_CHANGED, nullptr);
-
-    r = row(tab, 48);
-    theme::label(r, "This device is", &lv_font_montserrat_16, theme::text());
-    s_local_dd = player_dropdown(r, local_cb);
-    s_opp_row = row(tab, 48);
-    theme::label(s_opp_row, "Opponent", &lv_font_montserrat_16, theme::text());
-    s_opp_dd = player_dropdown(s_opp_row, opp_cb);
-
-    s_solo_btn = theme::button(tab, "Turn the board", lv_pct(100), 48, solo_turn_cb, nullptr);
-    s_seat_btn = theme::button(tab, "Change seating", lv_pct(100), 48, seating_cb, nullptr);
-
-    tab = section(page, "STARTING LIFE TOTAL");
-    r = row(tab, 50);
-    for (int i = 0; i < 3; i++) {
-        char t[4];
-        snprintf(t, sizeof(t), "%d", LIFE_CHOICES[i]);
-        s_fmt_btns[i] = theme::button(r, t, 10, 46, life_choice_cb, (void *)(uintptr_t)i);
-        lv_obj_set_style_text_font(lv_obj_get_child(s_fmt_btns[i], 0), &lv_font_montserrat_20, 0);
+    tab = section(page, "BASIC SETTINGS");   // right under End game (user)
+    s_players_dd = nullptr;
+    if (!has_pairs(session_setup())) {   // else it is the size of the teams
+        r = row(tab, 48);
+        theme::label(r, "Players", &lv_font_montserrat_16, theme::text());
+        s_players_dd = ui_dropdown(r, 100, players_cb);
+        static const char ALL[] = "1\n2\n3\n4\n5\n6\n7\n8";
+        const int first = players_min(session_setup());
+        lv_dropdown_set_options(s_players_dd, first == KINGDOMS_MIN ? "5\n6" : ALL + 2 * (first - 1));
+        lv_obj_t *list = lv_dropdown_get_list(s_players_dd);     // all eight fit above it without scrolling
+        lv_obj_set_style_text_line_space(list, lv_obj_get_style_text_line_space(list, 0) - 3, 0);
+        show_players();
     }
-    s_fmt_btns[3] = theme::button(r, "Custom", 10, 46, custom_cb, nullptr);
-    lv_obj_set_style_text_font(lv_obj_get_child(s_fmt_btns[3], 0), &lv_font_montserrat_18, 0);
-    for (int i = 0; i < 4; i++) lv_obj_set_flex_grow(s_fmt_btns[i], i < 3 ? 2 : 3);
+    r = row(tab, 44);
+    info_box(r, "Current view", 0, &lv_font_montserrat_16);
+    lv_obj_set_flex_grow(lv_obj_get_child(r, 0), 1);
+    s_view_lbl = info_box(r, "", 100, &lv_font_montserrat_18);
+    show_view();
+    theme::button(tab, "Change view", lv_pct(100), 48, view_open_cb, nullptr);
 
-    tab = section(page, "PLAYERS");
-    lv_obj_t *pm = lv_btnmatrix_create(tab);
-    lv_btnmatrix_set_map(pm, (const char **)PLAYER_MAP);
-    lv_btnmatrix_set_btn_ctrl_all(pm, LV_BTNMATRIX_CTRL_CHECKABLE | LV_BTNMATRIX_CTRL_CLICK_TRIG);
-    lv_btnmatrix_set_one_checked(pm, true);
-    lv_btnmatrix_set_btn_ctrl(pm, s_pending_players - 1, LV_BTNMATRIX_CTRL_CHECKED);
-    lv_obj_set_size(pm, lv_pct(100), 100);
-    style_btnm(pm);
-    lv_obj_add_event_cb(pm, players_cb, LV_EVENT_VALUE_CHANGED, nullptr);
-
-    tab = section(page, "RULES");
-    s_cmd_sw = switch_row(tab, "Commander damage", s_pending_format, cmd_sw_cb);
-    refresh_format_btns();
-    switch_row(tab, "Commander damage also lowers life", g.state().cmd_dmg_hits_life, cmd_life_cb);
+    build_mode(page);
     build_turn_rows(page);
-
-    refresh_view_rows();
 }
 
 // ---------------------------------------------------------------- settings tab
@@ -524,7 +552,7 @@ static void bright_cb(lv_event_t *e)
     if (lv_event_get_code(e) == LV_EVENT_RELEASED && touch_slider_moved()) session_settings_changed();
 }
 
-static lv_obj_t *switch_row(lv_obj_t *tab, const char *text, bool on, lv_event_cb_t cb)
+lv_obj_t *ui_switch_row(lv_obj_t *tab, const char *text, bool on, lv_event_cb_t cb, int user)
 {
     lv_obj_t *r = row(tab, 48);
     lv_obj_t *l = theme::label(r, text, &lv_font_montserrat_16, theme::text());
@@ -534,7 +562,7 @@ static lv_obj_t *switch_row(lv_obj_t *tab, const char *text, bool on, lv_event_c
     touch_guard(sw);
     lv_obj_set_style_bg_color(sw, theme::accent(), LV_PART_INDICATOR | LV_STATE_CHECKED);
     if (on) lv_obj_add_state(sw, LV_STATE_CHECKED);
-    lv_obj_add_event_cb(sw, cb, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_add_event_cb(sw, cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)user);
     return sw;
 }
 
@@ -1288,7 +1316,7 @@ static void cover_cb(lv_event_t *e)
 
 void ui_menu_cover()
 {
-    if (!s_menu || s_cover) return;
+    if ((!s_menu && !ui_planes_is_open() && !ui_kingdom_covers()) || s_cover) return;
     s_cover = lv_obj_create(lv_scr_act());
     theme::plain(s_cover);
     lv_obj_set_size(s_cover, 320, 480);
@@ -1296,6 +1324,8 @@ void ui_menu_cover()
     lv_obj_add_event_cb(s_cover, cover_cb, LV_EVENT_COVER_CHECK, nullptr);
     lv_obj_add_event_cb(s_cover, cover_cb, LV_EVENT_DELETE, nullptr);
 }
+
+void ui_menu_uncover() { if (s_cover && !s_menu && !ui_planes_is_open() && !ui_kingdom_covers()) lv_obj_del(s_cover); }
 
 void ui_menu_open(int start_tab)
 {
@@ -1399,6 +1429,18 @@ void ui_menu_close()
     for (int i = 0; i < NUM_MENU_TABS; i++) { s_pages[i] = nullptr; s_built[i] = false; }
     for (int i = 0; i < 4; i++) s_turn_ctl[i] = s_turn_row[i] = nullptr;
     if (s_bat_timer) { lv_timer_del(s_bat_timer); s_bat_timer = nullptr; }
+}
+
+static void mode_picked()     // the page again, with that mode's options, scrolled where it was
+{
+    lv_obj_t *p = s_pages[TAB_GAME];
+    if (!p) return;
+    const lv_coord_t y = lv_obj_get_scroll_y(p);
+    lv_obj_clean(p);
+    build_game_tab(p);
+    lv_obj_update_layout(p);
+    lv_obj_scroll_to_y(p, y, LV_ANIM_OFF);
+    ui_options_show_opened();
 }
 
 void ui_menu_open_game() { ui_menu_open(TAB_GAME); }

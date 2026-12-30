@@ -87,13 +87,22 @@ void session_set_seating(int tiles, int layout);
 
 void session_init();                 // loads the saved game or starts Commander, 4 players
 game::Game &session_game();
+game::Setup &session_setup();        // picked for the next new game; starts as what the game now has
+uint8_t session_plane_sets();        // Planechase: card sets picked (bit per set, never 0), kept while it is off
+void    session_set_plane_sets(uint8_t sets);
+uint8_t session_scheme_sets();        // Archenemy: likewise
+void    session_set_scheme_sets(uint8_t sets);
+game::Setup session_custom();         // the last custom game set up, kept over a restart
+void    session_set_custom(const game::Setup &su);   // ignored for other modes
 Settings   &session_settings();
 
 // Wrappers that also schedule a save.
 int  session_apply(const game::Change &c);
 bool session_undo();
-void session_new_game(game::Format f, int players, int start_life = 0);   // 0: format's usual
-void session_restart();
+void session_new_game(const game::Setup &su, int players);
+void session_restart();              // back to starting life; a match keeps its score
+// Best of 3 (game::Game::match_step). Next also starts the turn tracker with that player.
+void session_match(game::MatchStep step, uint8_t arg = 0);
 void session_settings_changed();
 void session_set_cmd_dmg_hits_life(bool on);
 
@@ -103,6 +112,7 @@ void session_set_cmd_dmg_hits_life(bool on);
 int  session_apply_from(const game::Change &c, uint8_t origin);
 bool session_undo_from(uint8_t origin);
 void session_settings_dirty();   // settings changed by the link layer (saved, not sent)
+void session_match_from(game::MatchStep step, uint8_t arg, uint8_t origin);
 void session_load_copy(const game::State &st, const game::History &h, const uint8_t *origins);
 
 void session_tick();                 // call often; saves ~1.5 s after the last change

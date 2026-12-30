@@ -252,7 +252,7 @@ static void host(bool keep)
 static void host_cb(lv_event_t *) { host(true); }
 
 // Host new game: players and life total first, then like hosting the game that is on.
-static void host_new() { ui_start_host(session_game().state().start_life, session_game().is_commander(), [] { host(false); }); }
+static void host_new() { ui_start_host([] { host(false); }); }
 static void host_new_ask_cb(lv_event_t *e)
 {
     lv_obj_t *m = lv_event_get_current_target(e);
@@ -273,7 +273,7 @@ static void again_ask_cb(lv_event_t *e)
     lv_obj_t *m = lv_event_get_current_target(e);
     bool yes = lv_msgbox_get_active_btn(m) == 0;
     lv_msgbox_close(m);
-    if (yes) ui_start_new(session_game().state().start_life, session_game().is_commander());
+    if (yes) ui_start_new();
 }
 static void again_cb(lv_event_t *)
 {
@@ -351,10 +351,10 @@ static void share_text(char *buf, size_t n, uint8_t mask, bool self)
     const Game &g = session_game();
     int k = __builtin_popcount(mask);
     if (!mask || k >= g.num_players()) { snprintf(buf, n, "Whole table"); return; }
-    static const char *const VIEWS[5] = {"", "Single", "Duo", "Trio", "Quad"};
+    static const char *const VIEWS[5] = {"", "Solo", "Duo", "Trio", "Quad"};
     int o = 0;
-    if (k == 1 && self) o = snprintf(buf, n, "%s: ", session_settings().focus ? "Focus" : "Single");
-    else if (k > 1) o = snprintf(buf, n, "%s: ", k <= 4 ? VIEWS[k] : "");   // one player on another board: Single or Focus isn't known here
+    if (k == 1 && self) o = snprintf(buf, n, "%s: ", session_settings().focus ? "Focus" : "Solo");
+    else if (k > 1) o = snprintf(buf, n, "%s: ", k <= 4 ? VIEWS[k] : "");   // one player on another board: Solo or Focus isn't known here
     bool first = true;
     for (int i = 0; i < g.num_players() && o < (int)n; i++)
         if (mask & (1 << i)) {
@@ -568,7 +568,7 @@ static void focus_icon(lv_obj_t *btn)
     }
 }
 
-// On to how the picked players sit, or Focus or Single for one player.
+// On to how the picked players sit, or Focus or Solo for one player.
 static void next_cb(lv_event_t *)
 {
     const LinkGame *f = picked();
@@ -1019,7 +1019,7 @@ static void chip_update()
         drawn = what;
         ui_rot_dirty(base);
     };
-    if (!on || s_root || ui_menu_is_open() || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open()) {   // would cover the pick's banner
+    if (!on || s_root || ui_menu_is_open() || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open() || ui_match_is_open() || ui_planes_is_open() || ui_kingdom_is_open()) {   // would cover the pick's banner
         if (s_chip) lv_obj_add_flag(s_chip, LV_OBJ_FLAG_HIDDEN);
         if (s_chip2) lv_obj_add_flag(s_chip2, LV_OBJ_FLAG_HIDDEN);
         draw(1);
@@ -1098,7 +1098,7 @@ static void chip_update()
         lv_obj_set_style_border_width(s_chip, 0, 0);
         lv_obj_update_layout(s_chip);
         lv_obj_update_layout(s_chip2);
-        int gap = 23 + 6;   // menu button radius + space
+        int gap = 23 + 6 + (session_game().planechase() || session_game().bounty_on() || session_game().archenemy() ? 40 : 0);   // menu button radius + space (and the plane button)
         int x1 = m.x - gap - lv_obj_get_width(s_chip), x2 = m.x + gap;
         // Sideways tiles keep their name plates at the screen's left and right edges (about 40 px):
         // if a half would reach one, stack the halves above and below the button instead.

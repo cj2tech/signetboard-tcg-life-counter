@@ -52,16 +52,45 @@ struct Hello {          // joined board, a few times a second until seated, then
     uint8_t wifi_on;    // connected to Wi-Fi
     uint8_t wifi_want;  // channel its Wi-Fi network needs (0 = none, or it has it)
 };
-enum : uint8_t { C_CHANGE = 0, C_UNDO, C_NEW_GAME, C_RESTART, C_RULE, C_TURNS, C_PICK };
+enum : uint8_t { C_CHANGE = 0, C_UNDO, C_NEW_GAME, C_RESTART, C_RULE, C_TURNS, C_PICK, C_MATCH };
 struct Cmd {            // joined board -> host
     Hdr      h;
     uint16_t seq;       // per board, from 1
     uint32_t game_id;   // the game it was made in (C_CHANGE / C_UNDO)
     uint8_t  kind;
-    Change   c;         // C_CHANGE
-    uint8_t  a, b;      // C_NEW_GAME: format, players. C_RULE: on. C_TURNS: Settings::turns
+    Change   c;         // C_CHANGE. C_NEW_GAME: source = Setup::planes, with BOUNTY_BIT; player = Setup::schemes, stat = Setup::arch with Setup::mate in bits 4-7, delta = Setup::arch_life
+    uint8_t  a, b;      // C_NEW_GAME: pack_setup(), players with Setup::open_roles in bit 6, roles in bit 7. C_MATCH: game::MatchStep, its arg. C_RULE: on. C_TURNS: Settings::turns
     int16_t  life;      // C_NEW_GAME: starting life
 };
+static constexpr uint8_t BOUNTY_BIT = 0x80;
+static_assert(!(PLANE_SETS_ALL & BOUNTY_BIT), "plane sets take its bit");
+static constexpr uint8_t POISON_PICKS[] = {0, POISON_OFF, 10, 15, 20};    // Setup::poison
+static_assert((int)Mode::Count <= 8 && MATE_LAST < 16 && MAX_PLAYERS < 16, "too much for a Cmd");
+static uint8_t pack_setup(const Setup &su)
+{
+    int k = (int)sizeof(POISON_PICKS) - 1;
+    while (k && POISON_PICKS[k] != su.poison) k--;
+    return (uint8_t)((su.cmd_dmg ? 1 : 0) | su.mode << 1 | k << 4 | (su.best_of_3 ? 0x80 : 0));
+}
+static Setup unpack_setup(const Cmd &p)
+{
+    Setup su;
+    su.cmd_dmg = p.a & 1;
+    su.mode = p.a >> 1 & 7;
+    const uint8_t k = p.a >> 4 & 7;
+    su.poison = k < sizeof(POISON_PICKS) ? POISON_PICKS[k] : 0;
+    su.best_of_3 = p.a >> 7;
+    su.life = p.life;
+    su.planes = p.c.source & PLANE_SETS_ALL;
+    su.bounty = (p.c.source & BOUNTY_BIT) != 0;
+    su.schemes = p.c.player & SCHEME_SETS_ALL;
+    su.mate = p.c.stat >> 4;
+    su.open_roles = p.b >> 6 & 1;
+    su.roles = p.b >> 7;
+    su.arch = p.c.stat & 15;
+    su.arch_life = p.c.delta;
+    return su;
+}
 // Who sits where, inside every copy of the game.
 struct Seat {
     uint32_t id;        // board id, 0 = free slot
@@ -402,6 +431,21 @@ static void split_players()
     }
 }
 
+// A player that no board shows sees their role on the host.
+uint8_t link_role_players(int n)
+{
+    const uint8_t all = (uint8_t)((1 << n) - 1);
+    if (!link_is_client() && (s_status != LinkStatus::Hosting || link_boards() < 2)) return all;
+    uint8_t m[LINK_MAX_BOARDS], left = all;
+    shares(n, m);
+    for (int i = 0; i < LINK_MAX_BOARDS; i++) {
+        if (!s_roster.slot[i].id) continue;
+        if (!m[i]) m[i] = all;       // the whole table
+        left &= (uint8_t)~m[i];
+    }
+    return link_is_client() ? m[s_slot] : (uint8_t)(m[0] | left);
+}
+
 // Players this board will show in a game with n players, in seat order. 0: not
 // linked to another board, so the view decides.
 int link_view_players(int n, uint8_t *out)
@@ -594,18 +638,20 @@ static void host_cmd(const Cmd &p)
     s_dirty = true;
     Game &g = session_game();
     bool same_game = p.game_id == g.state().game_id;
-    uint8_t before_players = (uint8_t)g.num_players(), before_fmt = g.state().format;
+    uint8_t before_players = (uint8_t)g.num_players(), before_fmt = g.state().format, before_match = g.state().best_of_3;
+    const bool before_planes = g.planechase(), before_bounty = g.bounty_on(), before_schemes = g.archenemy();
     uint32_t before_id = g.state().game_id;
     switch (p.kind) {
     case C_CHANGE:   if (same_game) session_apply_from(p.c, (uint8_t)sl); break;
     case C_UNDO:     if (same_game) session_undo_from((uint8_t)sl); break;
-    case C_NEW_GAME: if (s_roster.started) session_new_game((Format)p.a, p.b, p.life); break;   // in the lobby the host decides
+    case C_NEW_GAME: if (s_roster.started) session_new_game(unpack_setup(p), p.b & 15); break;   // in the lobby the host decides
     case C_RESTART:  if (s_roster.started) session_restart(); break;
+    case C_MATCH:    if (same_game && s_roster.started) session_match_from((MatchStep)p.a, p.b, (uint8_t)sl); break;
     case C_RULE:     session_set_cmd_dmg_hits_life(p.a); break;
     case C_TURNS:    session_settings().turns = p.a; session_settings_changed(); break;
     case C_PICK:     if (!s_roster.started) break; s_pick_asker = (uint8_t)sl; s_events |= LINK_EV_PICK; break;
     }
-    bool rebuild = g.num_players() != before_players || g.state().format != before_fmt || g.state().game_id != before_id;
+    bool rebuild = g.num_players() != before_players || g.state().format != before_fmt || g.state().best_of_3 != before_match || g.planechase() != before_planes || g.bounty_on() != before_bounty || g.archenemy() != before_schemes || g.state().game_id != before_id;
     s_events |= rebuild ? (LINK_EV_REBUILD | LINK_EV_STATE) : LINK_EV_STATE;
     if (p.kind == C_TURNS) s_events |= LINK_EV_REBUILD;
 }
@@ -708,7 +754,7 @@ static void client_copy_done()
     Settings &set = session_settings();
     bool first = s_status != LinkStatus::Linked;
     if (st.num_players != g.num_players()) s_have_mask = 0xFF;   // shares change with the player count
-    bool rebuild = first || st.num_players != g.num_players() || st.format != g.state().format ||
+    bool rebuild = first || st.num_players != g.num_players() || st.format != g.state().format || st.best_of_3 != g.state().best_of_3 || (st.plane_sets != 0) != g.planechase() || (st.bounty != 0) != g.bounty_on() || (st.scheme_sets != 0) != g.archenemy() ||
                    st.game_id != g.state().game_id || r.turns != set.turns;
     s_slot = (uint8_t)sl;
 
@@ -1108,7 +1154,8 @@ uint8_t link_want() { return s_want; }
 // ---------------------------------------------------------------- host lobby
 
 bool link_started() { return s_roster.started; }
-bool link_waiting() { return link_is_client() && (s_status != LinkStatus::Linked || s_waiting); }
+// Host lost in the middle of a game: not waiting, the game stays on the screen (Sync offers "Host it here").
+bool link_waiting() { return link_is_client() && (s_waiting || (s_status != LinkStatus::Linked && s_status != LinkStatus::Lost)); }
 uint8_t link_my_number()
 {
     if (s_status == LinkStatus::Hosting) return 1;
@@ -1228,13 +1275,26 @@ void link_on_undo()
     queue(p);
 }
 
-void link_on_new_game(uint8_t format, uint8_t players, int16_t start_life)
+void link_on_new_game(const Setup &su, uint8_t players)
 {
     Cmd p{};
     p.kind = C_NEW_GAME;
-    p.a = format;
-    p.b = players;
-    p.life = start_life;
+    p.a = pack_setup(su);
+    p.b = (uint8_t)(players | (su.open_roles ? 0x40 : 0) | (su.roles ? 0x80 : 0));
+    p.life = su.life;
+    p.c.source = (uint8_t)(su.planes | (su.bounty ? BOUNTY_BIT : 0));
+    p.c.player = su.schemes;
+    p.c.stat = (uint8_t)(su.arch | su.mate << 4);
+    p.c.delta = su.arch_life;
+    queue(p);
+}
+
+void link_on_match(uint8_t step, uint8_t arg)
+{
+    Cmd p{};
+    p.kind = C_MATCH;
+    p.a = step;
+    p.b = arg;
     queue(p);
 }
 
@@ -1259,7 +1319,7 @@ void link_on_settings()
 {
     if (s_status == LinkStatus::Hosting) { s_dirty = true; return; }
     if (!link_is_client()) return;
-    // A view or "This device is" picked here just changes this board's screen; the host seats players.
+    // A view or "This device is" picked here (Change view) just changes this board's screen; the host seats players.
     const Settings &set = session_settings();
     if (set.turns == s_roster.turns) return;
     Cmd p{};

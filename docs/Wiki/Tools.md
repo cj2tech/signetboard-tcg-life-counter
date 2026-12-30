@@ -22,9 +22,9 @@ turns off.
 - **Tap a die** to roll one: D2 (a coin), D4, D6, D8, D10, D12 or D20.
 - **Roll several**: set the number with **-** and **+**, up to 20, then press **Roll**.
   Bigger rolls come in sets of five. Tap the result to see each set.
-- **Planar die**, for Planechase: tap it, then press **Roll**. The button shows what the
-  next roll costs: the first one each turn is free, and each one after costs one mana
-  more. Without the [turn tracker](Playing-a-Game), press **Reset cost** when a new turn
+- **Planar die**, for [Planechase](Playing-a-Game#planechase) with your own cards: tap it,
+  then press **Roll**. The button shows what the next roll costs: the first one each turn is
+  free, and each one after costs one mana more. Without the [turn tracker](Playing-a-Game), press **Reset cost** when a new turn
   starts.
 
 ## History

@@ -18,18 +18,20 @@ static bool      s_entered = false;   // a game was opened since the board start
 bool ui_game_in_progress()
 {
     const Game &g = session_game();
-    if (s_entered || link_is_client() || link_started() || g.history_count() || g.turn()) return true;
+    if (s_entered || g.state().games || link_is_client() || link_started() || g.history_count() || g.turn()) return true;
     for (int i = 0; i < g.num_players(); i++)
-        if (g.player(i).life != g.state().start_life) return true;
+        if (g.player(i).life != g.start_life(i)) return true;
     return false;
 }
 
-// "4 players - Commander - Turn 6"
+// "4 players - Commander - Turn 6", "2 players - Best of 3, 1 - 0"
 static void details(char *t, size_t size)
 {
     const Game &g = session_game();
     const int n = g.num_players();
-    int k = snprintf(t, size, "%d player%s  " LV_SYMBOL_BULLET "  %s", n, n == 1 ? "" : "s", g.is_commander() ? "Commander" : "Standard");
+    int k = g.mode() == Mode::TwoHeaded ? 0 : snprintf(t, size, "%d player%s  " LV_SYMBOL_BULLET "  ", n, n == 1 ? "" : "s");   // the mode says how many
+    if (g.state().best_of_3) k += snprintf(t + k, size - k, "Best of 3, %d - %d", g.state().wins[0], g.state().wins[1]);
+    else k += snprintf(t + k, size - k, "%s", ui_mode_name(g.setup()));
     if ((session_settings().turns & TURNS_ON) && g.turn()) snprintf(t + k, size - k, "  " LV_SYMBOL_BULLET "  Turn %d", g.round());
 }
 
@@ -39,12 +41,18 @@ static void resume_cb(lv_event_t *)
     ui_title_close();
 }
 
-// 0: New Game, asks everything. 20: two players. 40: Commander with four.
+// 0: New Game, asks everything. Quick Play: 20 = Standard, two players, best of 3. 40 = Commander with four.
 static void start(int life)
 {
-    const Game &g = session_game();
-    if (life) ui_start_players(life == 40 ? 4 : 2, life, life == 40);
-    else ui_start_new(g.state().start_life, g.is_commander());
+    if (!life) { ui_start_new(true); return; }
+    Setup su;                                          // Commander, 40 life
+    if (life == 20) {
+        su.mode = (uint8_t)Mode::Standard;
+        su.cmd_dmg = 0;
+        su.best_of_3 = 1;
+        su.life = 20;
+    }
+    ui_start_players(life == 20 ? 2 : 4, su);
 }
 
 static void confirm_cb(lv_event_t *e)
@@ -97,6 +105,7 @@ void ui_title_open()
 {
     ui_title_close();
     ui_player_panel_close();
+    ui_planes_close();
     ui_menu_close();
     s_title = lv_obj_create(lv_layer_top());
     theme::plain(s_title);
@@ -112,12 +121,12 @@ void ui_title_open()
 
     lv_obj_t *box = lv_obj_create(s_title);
     theme::plain(box);
-    lv_obj_set_size(box, 264, LV_SIZE_CONTENT);
+    lv_obj_set_size(box, 288, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(box, 12, 0);
-    lv_obj_align(box, LV_ALIGN_BOTTOM_MID, 0, resume ? -24 : -52);
+    lv_obj_set_style_pad_row(box, resume ? 10 : 12, 0);
+    lv_obj_align(box, LV_ALIGN_BOTTOM_MID, 0, resume ? -14 : -40);
     if (resume) {
-        lv_obj_t *r = wide(box, ICON_PLAY, "Resume", 74, resume_cb);
+        lv_obj_t *r = wide(box, ICON_PLAY, "Resume", 70, resume_cb);
         theme::set_fill(r, theme::go());
         lv_obj_set_style_text_color(r, lv_color_white(), 0);
         lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW_WRAP);
@@ -141,17 +150,35 @@ void ui_title_open()
         theme::set_fill(b, theme::accent());
         if (lv_color_brightness(theme::accent()) > 160) lv_obj_set_style_text_color(b, lv_color_black(), 0);   // reads better on yellow, gold and light blue
     };
-    accent(wide(box, nullptr, "New Game", 56, start_cb, 0));
-    lv_obj_t *r = pair(72);
+    accent(wide(box, nullptr, "New Game", 52, start_cb, 0));
+    // Quick Play: fewer questions, in a box like the ones in Settings
+    lv_obj_t *q = lv_obj_create(box);
+    theme::plain(q);
+    lv_obj_set_size(q, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(q, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_all(q, 9, 0);
+    lv_obj_set_style_pad_top(q, 7, 0);
+    lv_obj_set_style_pad_row(q, 6, 0);
+    lv_obj_set_style_pad_column(q, 8, 0);
+    lv_obj_set_style_radius(q, theme::rad(14), 0);
+    lv_obj_set_style_border_width(q, 1, 0);
+    lv_obj_set_style_border_color(q, lv_color_mix(theme::text_dim(), theme::surface(), 110), 0);
+    lv_obj_t *cap = theme::label(q, "QUICK PLAY", &lv_font_montserrat_14, theme::text_dim());
+    lv_obj_set_width(cap, lv_pct(100));
+    lv_obj_set_style_text_align(cap, LV_TEXT_ALIGN_CENTER, 0);
     for (int i = 0; i < 2; i++) {
-        lv_obj_t *b = wide(r, nullptr, i ? "Start\n40 Life" : "Start\n20 Life", 72, start_cb, i ? 40 : 20);
-        lv_obj_set_width(b, 10);
-        lv_obj_set_flex_grow(b, 1);
-        lv_obj_set_style_text_align(b, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_t *b = wide(q, nullptr, i ? "Commander" : "Standard", 60, start_cb, i ? 40 : 20);
+        lv_obj_set_width(b, 130);
+        lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_all(b, 0, 0);
+        lv_obj_set_style_pad_row(b, 2, 0);
+        lv_obj_set_style_text_font(lv_obj_get_child(b, 0), &lv_font_montserrat_18, 0);
+        lv_obj_t *l = theme::label(b, i ? "40 Life" : "20 Life Best of 3", &lv_font_montserrat_14, theme::text());
+        lv_obj_remove_local_style_prop(l, LV_STYLE_TEXT_COLOR, 0);
         accent(b);
     }
-    r = pair(56);
-    lv_obj_t *low[2] = {wide(r, ICON_SYNC, "Sync Play", 56, sync_cb), wide(r, ICON_COG, "Settings", 56, settings_cb)};
+    lv_obj_t *r = pair(52);
+    lv_obj_t *low[2] = {wide(r, ICON_SYNC, "Sync Play", 52, sync_cb), wide(r, ICON_COG, "Settings", 52, settings_cb)};
     for (lv_obj_t *b : low) {
         lv_obj_set_width(b, 10);
         lv_obj_set_flex_grow(b, 1);
@@ -173,6 +200,7 @@ void ui_title_close()
 void ui_end_game()
 {
     link_end_table();
+    session_match(MatchStep::Off);      // the match is over too
     session_restart();
     ui_menu_close();
     ui_title_close();
