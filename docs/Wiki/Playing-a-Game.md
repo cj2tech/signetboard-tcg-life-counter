@@ -46,6 +46,10 @@ game stays as it is.
 The game then starts, and the board picks who goes first. In Kingdoms the King does, after everyone has seen their role. The arrow at the top goes back one
 step.
 
+The game modes on the screen:
+
+![The eight game modes](images/game-modes.png)
+
 The board remembers the seating for each number of players. To change it during a game, tap
 **Change seating** in **Settings > Game > Change view**. Life totals stay as they are.
 
