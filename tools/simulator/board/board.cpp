@@ -357,6 +357,10 @@ UpdJob update_hw_state()
 }
 int         update_hw_percent() { return 0; }
 int         update_hw_http() { return s_job_ok ? 200 : 0; }
+UpdErr      update_hw_error() { return s_job_ok ? UpdErr::None : UpdErr::Storage; }
+int         update_hw_partial(uint32_t, const uint8_t[32]) { return 0; }
+void        update_hw_forget() {}
+bool        update_hw_went_back() { return false; }
 const char *update_hw_text()
 {
     static const std::string t = APP_VERSION "\n1000000\n" + std::string(64, '0') + "\nThe simulator can't install updates\n";

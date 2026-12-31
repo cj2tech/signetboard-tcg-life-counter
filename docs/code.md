@@ -45,7 +45,9 @@ tools/make_installer.py  puts a release into the web installer (`web/`, publishe
 - The game is saved about 1.5 seconds after the last change.
 - An update goes to the other half of the flash. The board starts it only if its
   checksum is right, and goes back to the old version if the new one crashes in its
-  first seconds (`update_hw.cpp`).
+  first seconds (`update_hw.cpp`). A download from GitHub that loses its connection continues
+  with an HTTP Range request. The error numbers (`UpdErr` in `update.h`) are in the wiki, so
+  don't change them.
 
 ## Publishing an update
 

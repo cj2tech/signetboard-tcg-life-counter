@@ -286,6 +286,7 @@ kept. If something goes wrong, the board keeps the version it had.
 
 - **From GitHub:** connect to Wi-Fi, choose **Update from GitHub** and press
   **Update now**. If the board is up to date, you can install the same version again.
+  If the connection drops, the board continues where it stopped.
 - **From another board:** no Wi-Fi network is needed.
   1. On the board with the version you want, choose **Share with another board**. It
      shows a 4 digit code.

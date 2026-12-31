@@ -67,7 +67,8 @@ network as the host, or leave the table. See [[Linking Boards]].
 **GitHub could not be reached.** The board is on Wi-Fi, but the network has no working
 internet connection.
 
-**The update failed.** Nothing was changed. Try again, or upload over USB.
+**The update failed.** The board keeps the version it had. The screen shows a code, such as
+U1: see [Error codes](Updating#error-codes).
 
 ## Still stuck?
 

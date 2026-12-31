@@ -15,6 +15,13 @@ had.
 
 If the board is up to date, you can install the same version again.
 
+If the connection drops, the board waits up to a minute for Wi-Fi and continues where it
+stopped. If that doesn't work, it shows an error with **Continue** and **Start over**. What
+has already arrived is kept until you cancel, start over or restart the board.
+
+If the board is [linked](Linking-Boards), it leaves the table during the update and comes back
+when it is done.
+
 ## From another board
 
 This needs no Wi-Fi network.
@@ -30,6 +37,26 @@ when it is done.
 
 > Update every board that you link. Some versions can't link with each other: see
 > [Compatible versions](Linking-Boards#compatible-versions).
+
+## Error codes
+
+A failed update shows a code at the bottom of the screen. The board keeps the version it had.
+
+| Code | What it means | What to do |
+|---|---|---|
+| U1 | Wi-Fi was lost | Move closer to the router, then **Continue** |
+| U2 | Wi-Fi is on, but the connection to GitHub stopped | **Continue** |
+| U3 | The network has no internet | Check the router, or use another network |
+| U4 | The network needs a sign-in or blocks GitHub | Use another network, such as a phone hotspot |
+| U5 | GitHub had a problem | Try again in a few minutes |
+| U6 | The version is not on GitHub | **Check again** |
+| U7 | The file doesn't match the version listed | **Check again** |
+| U8 | The file arrived damaged | **Start over** |
+| U9 | The board couldn't write to its storage | Try again, or install over USB |
+| U10 | Not enough memory | Restart the board and try again |
+| U11 | The new version didn't start properly, so the old one was put back | Install over USB |
+| U12 | Couldn't connect to the other board | Move the boards closer and share again |
+| U13 | The other board was lost during the update | Move the boards closer and share again |
 
 ## Over USB
 

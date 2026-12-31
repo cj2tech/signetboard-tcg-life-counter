@@ -28,6 +28,10 @@ static constexpr char SHARE_PASS[] = "mtg-life-counter";
 static constexpr uint32_t MIN_SIZE = 200000, MAX_SIZE = 0x640000;   // an app slot in default_16MB.csv
 static constexpr uint32_t JOIN_MS = 12000, RESTART_MS = 1500, SHARE_MAX_MS = 15 * 60000;
 static constexpr int      JOIN_TRIES = 3, SCANS_MISSED = 3;
+// A lost download from GitHub: this many tries in a row that bring nothing new,
+// and this long without Wi-Fi.
+static constexpr int      RETRIES = 5;
+static constexpr uint32_t RETRY_MS = 2000, WIFI_WAIT_MS = 60000;
 
 enum class Want : uint8_t { None, Info, Url, Peer, Share };   // the job running or to be started
 static Want         s_want = Want::None;
@@ -39,6 +43,11 @@ static char     s_version[12], s_notes[1200];
 static uint32_t s_size;
 static uint8_t  s_sha[32];
 static bool     s_same, s_none;
+static UpdErr   s_err = UpdErr::None;
+
+static int      s_retries, s_reached;      // tries since the download last got further, and how far that was
+static uint32_t s_retry_at, s_lost_at;
+static bool     s_alone = false;           // the link is paused, so it can't take Wi-Fi away from a download
 
 static bool     s_radio = false;           // Wi-Fi and the link are paused, the radio is ours
 static bool     s_search = false, s_scanning = false;
@@ -52,6 +61,12 @@ static int      s_join = 0;                // tries so far (0 = not begun)
 
 static ShareStatus s_share = ShareStatus::Off;
 static char     s_code[5], s_typed[5], s_name[12];
+
+static bool installing()
+{
+    return s_status == UpdateStatus::Connecting || s_status == UpdateStatus::Downloading || s_status == UpdateStatus::Retrying ||
+           s_status == UpdateStatus::Restarting;
+}
 
 static uint32_t now() { return storage_millis(); }
 
@@ -122,6 +137,18 @@ static void take_radio()
     s_radio = true;
 }
 
+static bool online() { return wlan_status() == WlanStatus::Connected; }
+
+// For a download from GitHub: Wi-Fi stays, but the linked table has to wait.
+static void alone(bool on)
+{
+    if (on == s_alone) return;
+    s_alone = on;
+    if (on) wlan_hw_radio(WLAN_R_UPDATE, true);   // also keeps the radio awake
+    link_pause(on);
+    if (!on) wlan_hw_radio(WLAN_R_UPDATE, false);
+}
+
 static void stop_scan()
 {
     if (s_scanning) wlan_hw_scan_free();
@@ -190,6 +217,7 @@ static bool join_tick()
         wlan_hw_disconnect();
         s_want = Want::None;
         s_status = UpdateStatus::Failed;
+        s_err = UpdErr::NoBoard;
         return false;
     }
     if (s_join && now() - s_at < 1000) return false;   // lost at once: a short breath
@@ -212,6 +240,7 @@ static void begin_job()
         s_running = update_hw_info(INFO_URL);
         break;
     case Want::Url:
+        alone(true);
         snprintf(buf, sizeof buf, FILE_URL, s_version);
         s_running = update_hw_install_url(buf, s_size, s_sha);
         break;
@@ -231,7 +260,32 @@ static void begin_job()
     if (s_running) return;
     if (s_want == Want::Share) s_share = ShareStatus::Failed;   // could not even start
     else s_status = s_want == Want::Info ? UpdateStatus::CheckFailed : UpdateStatus::Failed;
+    s_err = UpdErr::Memory;
     s_want = Want::None;
+}
+
+// A download that lost its connection. True: it is tried again.
+static bool retry()
+{
+    if (s_err != UpdErr::Stalled && s_err != UpdErr::NoInternet && s_err != UpdErr::Busy && s_err != UpdErr::WifiLost) return false;
+    if (update_hw_percent() > s_reached) { s_reached = update_hw_percent(); s_retries = 0; }
+    if (++s_retries > RETRIES) return false;
+    s_status = UpdateStatus::Retrying;
+    s_lost_at = now();
+    s_retry_at = now() + RETRY_MS * s_retries;
+    return true;
+}
+
+static void retry_tick()
+{
+    if (!online()) {
+        s_err = UpdErr::WifiLost;
+        if (now() - s_lost_at > WIFI_WAIT_MS) s_status = UpdateStatus::Failed;
+        else if ((int32_t)(now() + RETRY_MS - s_retry_at) > 0) s_retry_at = now() + RETRY_MS;   // let it settle once it is back
+    } else if ((int32_t)(now() - s_retry_at) >= 0) {
+        s_status = UpdateStatus::Downloading;
+        s_want = Want::Url;
+    }
 }
 
 static void job_ended(bool ok)
@@ -239,14 +293,19 @@ static void job_ended(bool ok)
     Want w = s_want;
     s_want = Want::None;
     s_running = false;
+    s_err = update_hw_error();
+    if (!ok && (w == Want::Info || w == Want::Url) && !online() && update_err_resumes(s_err)) s_err = UpdErr::WifiLost;
     switch (w) {
     case Want::Info:
         s_none = update_hw_http() == 404;
-        if (!ok || !read_info(update_hw_text())) { s_status = UpdateStatus::CheckFailed; break; }
+        if (ok && !read_info(update_hw_text())) { ok = false; s_err = UpdErr::Busy; }
+        if (!ok) { s_status = UpdateStatus::CheckFailed; break; }
         s_same = compare(s_version) == 0;
         s_status = compare(s_version) > 0 ? UpdateStatus::Available : UpdateStatus::UpToDate;
         break;
     case Want::Url:
+        if (!ok && retry()) break;
+        [[fallthrough]];
     case Want::Peer:
         s_status = ok ? UpdateStatus::Restarting : w == Want::Peer && update_hw_http() == 403 ? UpdateStatus::WrongCode : UpdateStatus::Failed;
         s_at = now();
@@ -290,6 +349,8 @@ void update_tick()
         return;
     }
     if (j == UpdJob::Working) return;      // a dropped one is still ending
+    if (s_status == UpdateStatus::Retrying) retry_tick();
+    if (s_alone && !installing()) alone(false);
     // Here and not in the button's callback: changing the radio needs a lot of stack.
     if (s_search || s_want == Want::Share) take_radio();
     if (s_want != Want::None) { begin_job(); return; }
@@ -299,9 +360,7 @@ void update_tick()
 
 // ---------------------------------------------------------------- public
 
-static bool installing() { return s_status == UpdateStatus::Connecting || s_status == UpdateStatus::Downloading || s_status == UpdateStatus::Restarting; }
-
-bool update_busy() { return s_radio || s_want != Want::None || installing(); }
+bool update_busy() { return s_radio || s_alone || s_want != Want::None || installing(); }
 
 void update_check()
 {
@@ -321,7 +380,7 @@ static void install()
     if (s_from_peer) stop_scan();
 }
 
-void update_start()
+void update_start(bool over)
 {
     if (s_want != Want::None || installing()) return;
     if (s_status != UpdateStatus::Failed) {
@@ -329,6 +388,9 @@ void update_start()
         s_before = s_status;
         s_from_peer = false;
     }
+    if (over) update_hw_forget();
+    s_retries = 0;
+    s_reached = -1;
     install();
 }
 
@@ -351,9 +413,10 @@ void update_from_peer(const char *code)
 
 void update_cancel()
 {
-    if (s_status != UpdateStatus::Downloading && s_status != UpdateStatus::Connecting) return;
+    if (!installing() || s_status == UpdateStatus::Restarting) return;
     if (s_running && update_hw_state() == UpdJob::Done) return;   // too late: installed
     drop_job();
+    update_hw_forget();
     s_status = s_before;
 }
 
@@ -361,7 +424,9 @@ void update_leave()
 {
     if (s_status == UpdateStatus::Restarting) return;
     if (s_running && installing() && update_hw_state() == UpdJob::Done) return;
+    const bool cut = installing();
     drop_job();
+    if (cut) update_hw_forget();           // a failed one stays, to go on after a look at the Wi-Fi settings
     s_status = UpdateStatus::Idle;
     s_share = ShareStatus::Off;
     s_search = false;
@@ -375,9 +440,14 @@ const char *update_notes() { return s_notes; }
 uint32_t update_size() { return s_size; }
 int  update_percent()
 {
-    int p = s_running && s_status == UpdateStatus::Downloading ? update_hw_percent() : 0;
+    bool shown = (s_running && s_status == UpdateStatus::Downloading) || s_status == UpdateStatus::Retrying || s_status == UpdateStatus::Failed;
+    int p = shown ? update_hw_percent() : s_status == UpdateStatus::Downloading ? update_partial() : 0;
     return p < 0 ? 0 : p;
 }
+UpdErr update_error() { return s_err; }
+int  update_partial() { return s_from_peer || !s_size ? 0 : update_hw_partial(s_size, s_sha); }
+bool update_waiting() { return s_status == UpdateStatus::Retrying || (s_status == UpdateStatus::Downloading && !s_from_peer && !online()); }
+bool update_went_back() { return update_hw_went_back(); }
 bool update_can_reinstall() { return s_status == UpdateStatus::UpToDate && s_same; }
 bool update_none_published() { return s_none; }
 

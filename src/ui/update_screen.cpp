@@ -72,11 +72,11 @@ static void show(Page p)
     lv_label_set_text(s_title, T[p]);
     build();
 }
+static bool installing() { UpdateStatus st = update_status(); return st == UpdateStatus::Downloading || st == UpdateStatus::Retrying || st == UpdateStatus::Restarting; }
 static void back_cb(lv_event_t *)
 {
     ui_sound_click();
-    UpdateStatus st = update_status();
-    if (s_page != PG_GET || !s_pick || st == UpdateStatus::Downloading || st == UpdateStatus::Restarting) { show(PG_HOME); return; }
+    if (s_page != PG_GET || !s_pick || installing()) { show(PG_HOME); return; }
     show(PG_GET);          // from the code back to the list
 }
 static void page_cb(lv_event_t *e) { ui_sound_click(); show((Page)(uintptr_t)lv_event_get_user_data(e)); }
@@ -85,6 +85,7 @@ static void peer_cb(lv_event_t *e) { ui_sound_click(); s_pick = peers_pick((int)
 static void close_cb(lv_event_t *) { ui_sound_click(); ui_menu_close(); }
 static void check_cb(lv_event_t *) { ui_sound_click(); update_check(); }
 static void start_cb(lv_event_t *) { ui_sound_click(); update_start(); }
+static void over_cb(lv_event_t *) { ui_sound_click(); update_start(true); }
 static void cancel_cb(lv_event_t *) { ui_sound_click(); update_cancel(); }
 static void wifi_cb(lv_event_t *) { ui_sound_click(); ui_menu_open_wifi(); }
 
@@ -153,6 +154,11 @@ static void build_home()
     line(s_body, LV_SYMBOL_DOWNLOAD, "Update from GitHub", "Needs Wi-Fi", PG_GITHUB);
     line(s_body, LV_SYMBOL_LOOP, "Get from another board", "No Wi-Fi needed", PG_GET);
     line(s_body, LV_SYMBOL_UPLOAD, "Share with another board", "No Wi-Fi needed", PG_SHARE);
+    if (update_went_back()) {
+        gap(s_body, 2);
+        centered(s_body, "The new version didn't start properly, so this one was put back.", &lv_font_montserrat_16, theme::bad());
+        centered(s_body, "Error U11", &lv_font_montserrat_14, theme::text_dim());
+    }
 }
 
 // The credit has to stay visible in versions made from this one (NOTICE.md).
@@ -323,14 +329,61 @@ static void build_code()
     }
 }
 
+// What to say for an error: the title, and the text in buf.
+static const char *why(char *buf, int n, UpdErr e)
+{
+    char at[16] = "";                      // " at 50%"
+    if (update_percent() > 0) snprintf(at, sizeof at, " at %d%%", update_percent());
+    const char *t = "Update failed", *m = "Restart the board and try again.";
+    switch (e) {
+    case UpdErr::WifiLost:   t = "Wi-Fi lost"; snprintf(buf, n, "Wi-Fi dropped%s.\nMove closer to the router.", at); return t;
+    case UpdErr::Stalled:    t = "Connection lost"; snprintf(buf, n, "Wi-Fi is on, but the download stopped%s.", at); return t;
+    case UpdErr::NoInternet: t = "No internet"; m = "The board is on Wi-Fi, but the network has no internet."; break;
+    case UpdErr::Blocked:    t = "Network blocked"; m = "This network may need a sign-in or block GitHub. Try another one."; break;
+    case UpdErr::Busy:       t = "GitHub is busy"; m = "GitHub had a problem. Try again in a few minutes."; break;
+    case UpdErr::NotFound:   t = "File not found"; m = "This version isn't available. Check for updates again."; break;
+    case UpdErr::Changed:    t = "File changed"; m = "The file doesn't match the version listed. Check for updates again."; break;
+    case UpdErr::Damaged:    t = "Damaged download"; m = "The file arrived damaged and was not installed."; break;
+    case UpdErr::Storage:    t = "Couldn't save"; m = "The board couldn't write the update to its storage."; break;
+    case UpdErr::Memory:     t = "Not enough memory"; break;
+    case UpdErr::NoBoard:    t = "Couldn't connect"; m = "Move the boards closer and check that the other one is still sharing."; break;
+    case UpdErr::BoardLost:  t = "Other board lost"; snprintf(buf, n, "The connection to the other board dropped%s.", at); return t;
+    default: break;
+    }
+    snprintf(buf, n, "%s", m);
+    return t;
+}
+
+static void error_code(UpdErr e)
+{
+    if (e == UpdErr::None) return;
+    char t[16];
+    snprintf(t, sizeof t, "Error U%d", (int)e);
+    centered(s_body, t, &lv_font_montserrat_14, theme::text_dim());
+}
+
+// With a part of the download here already: go on from there, or start over.
+static void install_buttons(bool ok, const char *first)
+{
+    char t[32];
+    const int part = update_partial();
+    const UpdErr e = update_status() == UpdateStatus::Failed ? update_error() : UpdErr::None;
+    if (e == UpdErr::NotFound || e == UpdErr::Changed) { action(s_body, "Check again", check_cb, true); return; }
+    if (part) snprintf(t, sizeof t, "Continue from %d%%", part);
+    lv_obj_t *b = action(s_body, part ? t : e == UpdErr::Damaged ? "Start over" : first, start_cb, true);
+    if (!ok) lv_obj_add_state(b, LV_STATE_DISABLED);
+    if (!part) return;
+    b = action(s_body, "Start over", over_cb, false);
+    if (!ok) lv_obj_add_state(b, LV_STATE_DISABLED);
+}
+
 static void build()
 {
     s_bar = s_pct = nullptr;
     lv_obj_clean(s_body);
     lv_obj_scroll_to_y(s_body, 0, LV_ANIM_OFF);
-    char buf[64];
-    bool working = update_status() == UpdateStatus::Downloading || update_status() == UpdateStatus::Restarting ||
-                   update_status() == UpdateStatus::Failed;
+    char buf[120];
+    bool working = installing() || update_status() == UpdateStatus::Failed;
     if (s_page == PG_ABOUT) { build_about(); return; }
     if (s_page == PG_SHARE) { build_share(); return; }
     if (s_page == PG_GET && update_status() == UpdateStatus::Connecting) {
@@ -342,9 +395,8 @@ static void build()
     }
     if (s_page == PG_GET && !working) { if (s_pick) build_code(); else build_get(); return; }
     UpdateStatus st = update_status();
-    bool busy = st == UpdateStatus::Downloading || st == UpdateStatus::Restarting;
 
-    if (!online() && !busy && s_page == PG_GITHUB) {
+    if (!online() && !working && s_page == PG_GITHUB) {
         gap(s_body, 30);
         big_icon(s_body, LV_SYMBOL_WIFI, theme::text_dim());
         centered(s_body, "No Wi-Fi", &lv_font_montserrat_24, theme::text());
@@ -418,10 +470,10 @@ static void build()
             snprintf(buf, sizeof buf, "Charge the battery to %d%% first.", MIN_BATTERY);
             text(s_body, buf, &lv_font_montserrat_16, theme::bad());
         }
-        lv_obj_t *b = action(s_body, "Update now", start_cb, true);
-        if (!ok) lv_obj_add_state(b, LV_STATE_DISABLED);
+        install_buttons(ok, "Update now");
         break;
     }
+    case UpdateStatus::Retrying:
     case UpdateStatus::Downloading: {
         gap(s_body, 40);
         snprintf(buf, sizeof buf, "Installing %s", update_version());
@@ -429,7 +481,11 @@ static void build()
         gap(s_body, 10);
         progress(s_body);
         gap(s_body, 10);
-        centered(s_body, "Keep the board on. It restarts by itself, and your game is saved.", &lv_font_montserrat_16, theme::text_dim());
+        if (update_waiting()) {
+            waiting(s_body, "Connection lost");
+            centered(s_body, "Trying again. It continues by itself when the connection is back.", &lv_font_montserrat_16, theme::text_dim());
+        } else
+            centered(s_body, "Keep the board on. It restarts by itself, and your game is saved.", &lv_font_montserrat_16, theme::text_dim());
         spring(s_body);
         action(s_body, "Cancel", cancel_cb, false);
         break;
@@ -440,18 +496,33 @@ static void build()
         centered(s_body, "Installed", &lv_font_montserrat_24, theme::text());
         centered(s_body, "Restarting...", &lv_font_montserrat_16, theme::text_dim());
         break;
-    case UpdateStatus::CheckFailed:
-    case UpdateStatus::Failed: {
-        bool inst = st == UpdateStatus::Failed;
+    case UpdateStatus::CheckFailed: {
+        UpdErr e = update_error();
         gap(s_body, 30);
         big_icon(s_body, LV_SYMBOL_WARNING, theme::bad());
-        centered(s_body, inst ? "Update failed" : "Couldn't check", &lv_font_montserrat_24, theme::text());
-        centered(s_body, inst ? "Nothing was changed. You still have version " APP_VERSION "."
-                              : update_none_published() ? "GitHub has no update to download yet."
-                              : "GitHub could not be reached. Check your internet connection.",
-                 &lv_font_montserrat_16, theme::text_dim());
+        centered(s_body, "Couldn't check", &lv_font_montserrat_24, theme::text());
+        if (update_none_published()) e = UpdErr::None;
+        why(buf, sizeof buf, e);
+        centered(s_body, e == UpdErr::None ? "GitHub has no update to download yet." : e == UpdErr::Stalled ? "GitHub could not be reached." : buf,
+                 &lv_font_montserrat_16, theme::text());
         gap(s_body, 8);
-        action(s_body, "Try again", inst ? start_cb : check_cb, false);
+        action(s_body, "Try again", check_cb, false);
+        spring(s_body);
+        error_code(e);
+        break;
+    }
+    case UpdateStatus::Failed: {
+        UpdErr e = update_error();
+        gap(s_body, 6);
+        big_icon(s_body, e == UpdErr::WifiLost ? LV_SYMBOL_WIFI : LV_SYMBOL_WARNING, theme::bad());
+        centered(s_body, why(buf, sizeof buf, e), &lv_font_montserrat_24, theme::text());
+        centered(s_body, buf, &lv_font_montserrat_16, theme::text());
+        centered(s_body, "You still have version " APP_VERSION ".", &lv_font_montserrat_16, theme::text_dim());
+        gap(s_body, 2);
+        install_buttons(power_ok(), "Try again");
+        if (e == UpdErr::WifiLost || e == UpdErr::NoInternet || e == UpdErr::Blocked) action(s_body, "Wi-Fi settings", wifi_cb, false);
+        spring(s_body);
+        error_code(e);
         break;
     }
     }

@@ -12,10 +12,13 @@
 #include <esp_http_client.h>
 #include <esp_image_format.h>
 #include <esp_ota_ops.h>
+#include <esp_tls.h>
+#include <lwip/netdb.h>
 #include <lwip/sockets.h>
 #include <esp_heap_caps.h>
 #include <mbedtls/platform.h>
 #include <mbedtls/sha256.h>
+#include <mbedtls/ssl.h>
 #include <string.h>
 
 enum class Kind : uint8_t { Info, Url, Peer, Share };
@@ -25,6 +28,9 @@ static char s_text[2048];
 static std::atomic<UpdJob> s_state{UpdJob::None};
 static std::atomic<bool>   s_stop{false};
 static std::atomic<int>    s_percent{0}, s_http{0};
+static std::atomic<UpdErr> s_err{UpdErr::None};
+
+static bool fail(UpdErr e) { s_err = e; return false; }
 
 static constexpr int PORT = 4747, BLOCK = 4096;
 
@@ -48,9 +54,9 @@ struct Sink {
     bool begin(uint32_t bytes)
     {
         part = esp_ota_get_next_update_partition(nullptr);
-        if (!part || !bytes || bytes > part->size) { Serial.println("[update] no room"); return false; }
+        if (!part || !bytes || bytes > part->size) { Serial.println("[update] no room"); return fail(UpdErr::Storage); }
         esp_err_t e = esp_ota_begin(part, OTA_WITH_SEQUENTIAL_WRITES, &h);   // erases as it goes
-        if (e != ESP_OK) { Serial.printf("[update] begin: %s\n", esp_err_to_name(e)); return false; }
+        if (e != ESP_OK) { Serial.printf("[update] begin: %s\n", esp_err_to_name(e)); return fail(e == ESP_ERR_NO_MEM ? UpdErr::Memory : UpdErr::Storage); }
         mbedtls_sha256_init(&sha);
         mbedtls_sha256_starts(&sha, 0);
         size = bytes;
@@ -60,9 +66,9 @@ struct Sink {
     }
     bool write(const uint8_t *p, int n)
     {
-        if (n <= 0 || got + (uint32_t)n > size) return false;
+        if (n <= 0 || got + (uint32_t)n > size) return fail(UpdErr::Changed);
         esp_err_t e = esp_ota_write(h, p, n);
-        if (e != ESP_OK) { Serial.printf("[update] write: %s\n", esp_err_to_name(e)); return false; }
+        if (e != ESP_OK) { Serial.printf("[update] write: %s\n", esp_err_to_name(e)); return fail(UpdErr::Storage); }
         mbedtls_sha256_update(&sha, p, n);
         got += n;
         s_percent = (int)((uint64_t)got * 100 / size);
@@ -74,14 +80,22 @@ struct Sink {
     {
         uint8_t is[32];
         mbedtls_sha256_finish(&sha, is);
-        if (got != size || memcmp(is, want, 32)) { Serial.println("[update] the file is damaged"); return false; }
+        if (got != size || memcmp(is, want, 32)) { Serial.println("[update] the file is damaged"); return fail(UpdErr::Damaged); }
         open = false;
         esp_err_t e = esp_ota_end(h);
+        s_err = e == ESP_ERR_OTA_VALIDATE_FAILED ? UpdErr::Damaged : UpdErr::Storage;   // if it fails here
         if (e == ESP_OK && !s_stop) e = esp_ota_set_boot_partition(part);
         if (e != ESP_OK) Serial.printf("[update] end: %s\n", esp_err_to_name(e));
         return e == ESP_OK && !s_stop;
     }
-    ~Sink() { if (open) esp_ota_abort(h); if (part && size) mbedtls_sha256_free(&sha); }
+    void drop()
+    {
+        if (open) esp_ota_abort(h);
+        if (part && size) mbedtls_sha256_free(&sha);
+        open = false;
+        size = got = 0;
+    }
+    ~Sink() { drop(); }
 };
 
 // ---------------------------------------------------------------- GitHub
@@ -94,8 +108,36 @@ static void *tls_calloc(size_t n, size_t size)
     return p ? p : heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
 }
 
-static esp_http_client_handle_t http_open(const char *url)
+// Why a secure connection could not be made; both numbers are 0 if it wasn't that.
+static int s_tls_code, s_tls_flags;
+static esp_err_t on_http(esp_http_client_event_t *e)
 {
+    if ((e->event_id == HTTP_EVENT_ERROR || e->event_id == HTTP_EVENT_DISCONNECTED) && e->data) {
+        int code = 0, flags = 0;
+        esp_tls_get_and_clear_last_error((esp_tls_error_handle_t)e->data, &code, &flags);
+        if (code) s_tls_code = abs(code);
+        if (flags) s_tls_flags = flags;
+    }
+    return ESP_OK;
+}
+
+// GitHub has a name server entry whenever there is internet.
+static bool internet()
+{
+    addrinfo hint = {}, *a = nullptr;
+    hint.ai_family = AF_INET;
+    hint.ai_socktype = SOCK_STREAM;
+    bool ok = !getaddrinfo("github.com", "443", &hint, &a) && a;
+    if (a) freeaddrinfo(a);
+    return ok;
+}
+
+// from > 0: the file from that byte on. The server may still send all of it
+// (then the status is 200 and not 206).
+static esp_http_client_handle_t http_open(const char *url, uint32_t from = 0)
+{
+    s_http = 0;
+    if (!internet()) { Serial.println("[update] no internet"); fail(UpdErr::NoInternet); return nullptr; }
     esp_http_client_config_t c = {};
     c.url = url;
     c.user_agent = "signetboard-tcg-life-counter";
@@ -104,22 +146,39 @@ static esp_http_client_handle_t http_open(const char *url)
     c.buffer_size_tx = BLOCK;              // GitHub sends us on to a very long address
     c.disable_auto_redirect = true;
     c.crt_bundle_attach = esp_crt_bundle_attach;   // only a server that proves it is GitHub
+    c.event_handler = on_http;
     esp_http_client_handle_t h = esp_http_client_init(&c);
-    if (!h) return nullptr;
-    s_http = 0;
+    if (!h) { fail(UpdErr::Memory); return nullptr; }
+    if (from) {
+        char range[32];
+        snprintf(range, sizeof range, "bytes=%lu-", (unsigned long)from);
+        esp_http_client_set_header(h, "Range", range);
+    }
+    s_tls_code = s_tls_flags = 0;
+    fail(UpdErr::Stalled);                 // unless something below knows better
     for (int hop = 0; hop < 6 && !s_stop; hop++) {
         esp_err_t e = esp_http_client_open(h, 0);
-        if (e != ESP_OK || esp_http_client_fetch_headers(h) < 0) { Serial.printf("[update] not reached: %s\n", esp_err_to_name(e)); break; }
+        if (e != ESP_OK || esp_http_client_fetch_headers(h) < 0) {
+            Serial.printf("[update] not reached: %s, tls 0x%x 0x%x\n", esp_err_to_name(e), s_tls_code, s_tls_flags);
+            // A sign-in page or a filter answers instead of GitHub, but can't prove to be it.
+            if (s_tls_flags) fail(UpdErr::Blocked);
+            else if (e == ESP_ERR_NO_MEM || s_tls_code == -MBEDTLS_ERR_SSL_ALLOC_FAILED) fail(UpdErr::Memory);
+            break;
+        }
         int code = esp_http_client_get_status_code(h);
         s_http = code;
-        if (code == 200) return h;
-        if (code != 301 && code != 302 && code != 303 && code != 307 && code != 308) { Serial.printf("[update] server says %d\n", code); break; }
+        if (code == 200 || (code == 206 && from)) return h;
+        if (code != 301 && code != 302 && code != 303 && code != 307 && code != 308) {
+            Serial.printf("[update] server says %d\n", code);
+            fail(code == 404 || code == 410 ? UpdErr::NotFound : code == 416 ? UpdErr::Changed : UpdErr::Busy);
+            break;
+        }
         char to[8] = "";
         if (esp_http_client_set_redirection(h) != ESP_OK) break;
         char *full = (char *)malloc(BLOCK);
         if (full && esp_http_client_get_url(h, full, BLOCK) == ESP_OK) strlcpy(to, full, sizeof to);
         free(full);
-        if (strncmp(to, "https:", 6)) break;
+        if (strncmp(to, "https:", 6)) { fail(UpdErr::Blocked); break; }
         esp_http_client_close(h);
     }
     esp_http_client_cleanup(h);
@@ -144,18 +203,40 @@ static bool do_info()
     return ok;
 }
 
-static bool do_url(uint8_t *buf)
+// The file as far as it got. It stays when the connection is lost, and the next
+// job for the same file goes on from there (update_hw_partial()).
+static Sink    s_file;
+static uint8_t s_file_sha[32];
+static bool same_file(uint32_t size, const uint8_t *sha) { return s_file.open && s_file.size == size && !memcmp(s_file_sha, sha, 32); }
+
+static bool fetch(uint8_t *buf)
 {
-    esp_http_client_handle_t h = http_open(s_job.url);
+    const bool more = s_file.open;
+    if (more) Serial.printf("[update] going on from %lu of %lu\n", (unsigned long)s_file.got, (unsigned long)s_file.size);
+    if (more && s_file.got == s_file.size) return true;
+    esp_http_client_handle_t h = http_open(s_job.url, more ? s_file.got : 0);
     if (!h) return false;
-    Sink out;
-    bool ok = esp_http_client_get_content_length(h) == (int64_t)s_job.size && out.begin(s_job.size);
-    while (ok && out.got < out.size) {
+    if (more && s_http == 200) s_file.drop();        // it sends the whole file again
+    const uint32_t rest = s_file.open ? s_file.size - s_file.got : s_job.size;
+    bool ok = esp_http_client_get_content_length(h) == (int64_t)rest || fail(UpdErr::Changed);
+    if (ok && !s_file.open) { memcpy(s_file_sha, s_job.sha, 32); ok = s_file.begin(s_job.size); }
+    while (ok && s_file.got < s_file.size) {
         int r = esp_http_client_read(h, (char *)buf, BLOCK);
-        ok = r > 0 && !s_stop && out.write(buf, r);
+        if (r <= 0) Serial.printf("[update] connection lost at %lu of %lu (%d)\n", (unsigned long)s_file.got, (unsigned long)s_file.size, r);
+        ok = !s_stop && (r > 0 ? s_file.write(buf, r) : fail(UpdErr::Stalled));
     }
     http_close(h);
-    return ok && out.finish(s_job.sha);
+    return ok;
+}
+
+static bool do_url(uint8_t *buf)
+{
+    if (!same_file(s_job.size, s_job.sha)) s_file.drop();   // of another version
+    if (!s_file.open) s_percent = 0;
+    bool ok = fetch(buf) && s_file.finish(s_job.sha);
+    // Only a lost connection is worth going on from.
+    if (ok || s_stop || !update_err_resumes(s_err)) s_file.drop();
+    return ok;
 }
 
 // ---------------------------------------------------------------- board to board
@@ -208,9 +289,11 @@ static bool receive(int fd, uint8_t *buf)
     Ask q;
     memcpy(q.magic, MAGIC, 4);
     memcpy(q.code, s_job.code, 4);
+    fail(UpdErr::NoBoard);
     uint8_t answer = 0;
     if (!send_all(fd, &q, sizeof q) || !read_all(fd, &answer, 1)) return false;
     if (answer != GOT_IT) { if (answer == REFUSED) s_http = 403; return false; }
+    fail(UpdErr::BoardLost);
     Offer o;
     if (!read_all(fd, &o, sizeof o) || memcmp(o.magic, MAGIC, 4) || o.version[11] || strcmp(o.version, s_job.version)) return false;
     Sink out;
@@ -233,6 +316,7 @@ static bool do_peer(uint8_t *buf)
     a.sin_addr.s_addr = (uint32_t)WiFi.gatewayIP();
     int fd = -1;
     s_http = 0;
+    fail(UpdErr::NoBoard);
     for (int i = 0; i < 5 && !s_stop; i++) {
         fd = socket(AF_INET, SOCK_STREAM, 0);
         if (fd < 0) return false;
@@ -312,6 +396,7 @@ static bool do_share(uint8_t *buf)
     a.sin_family = AF_INET;
     a.sin_port = htons(PORT);
     a.sin_addr.s_addr = htonl(INADDR_ANY);
+    fail(UpdErr::BoardLost);
     bool ok = false;
     if (!bind(ls, (sockaddr *)&a, sizeof a) && !listen(ls, 1)) {
         for (int wrong = 0; !s_stop && wrong < MAX_WRONG;) {
@@ -335,6 +420,7 @@ static void task(void *)
     uint32_t from = millis();
     bool ok = false;
     uint8_t *buf = (uint8_t *)malloc(BLOCK);
+    s_err = UpdErr::Memory;                // when there is no buf
     mbedtls_platform_set_calloc_free(tls_calloc, heap_caps_free);
     if (buf) switch (s_job.kind) {
     case Kind::Info:  ok = do_info(); break;
@@ -344,6 +430,8 @@ static void task(void *)
     }
     free(buf);
     Serial.printf("[update] job %d %s after %lu ms\n", (int)s_job.kind, ok ? "done" : "failed", (unsigned long)(millis() - from));
+    if (ok) s_err = UpdErr::None;
+    else Serial.printf("[update] error U%d\n", (int)s_err.load());
     s_state = ok ? UpdJob::Done : UpdJob::Failed;
     vTaskDelete(nullptr);
 }
@@ -352,12 +440,13 @@ static bool start(Kind k, int percent)
 {
     s_job.kind = k;
     s_stop = false;
-    s_percent = percent;
+    if (k != Kind::Url) s_percent = percent;   // that one may go on from where it was
+    s_err = UpdErr::None;
     s_state = UpdJob::Working;
     // Internal stack (it writes flash), below the screen's tasks, on the Wi-Fi core.
     if (xTaskCreatePinnedToCore(task, "update", 10240, nullptr, 2, nullptr, 0) == pdPASS) return true;
     s_state = UpdJob::Failed;
-    return false;
+    return fail(UpdErr::Memory);
 }
 
 static bool idle() { return s_state != UpdJob::Working; }
@@ -382,6 +471,7 @@ bool update_hw_install_url(const char *url, uint32_t size, const uint8_t sha256[
 bool update_hw_install_peer(const char *version, const char *code)
 {
     if (!idle()) return false;
+    s_file.drop();                         // it needs the same half of the flash
     strlcpy(s_job.version, version, sizeof s_job.version);
     strlcpy(s_job.code, code, sizeof s_job.code);
     return start(Kind::Peer, -1);
@@ -403,7 +493,19 @@ void        update_hw_stop() { s_stop = true; }
 UpdJob      update_hw_state() { return s_state; }
 int         update_hw_percent() { return s_percent; }
 int         update_hw_http() { return s_http; }
+UpdErr      update_hw_error() { return s_err; }
 const char *update_hw_text() { return s_text; }
+
+int update_hw_partial(uint32_t size, const uint8_t sha256[32])
+{
+    if (!idle() || !same_file(size, sha256)) return 0;
+    int p = (int)((uint64_t)s_file.got * 100 / size);
+    return p ? p : 1;                      // so 0 is "nothing"
+}
+
+void update_hw_forget() { if (idle()) s_file.drop(); else s_stop = true; }
+
+bool update_hw_went_back() { return esp_ota_get_last_invalid_partition() != nullptr; }
 
 // ---------------------------------------------------------------- a new version's first start
 
