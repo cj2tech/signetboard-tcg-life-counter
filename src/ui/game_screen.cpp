@@ -93,7 +93,8 @@ static lv_obj_t *s_undo_btn;            // holder: countdown ring + button
 static lv_obj_t *s_undo_ring;
 static uint32_t  s_undo_until;          // undo button shows until this tick
 static uint32_t  s_undo_len;            // full countdown length, ms
-static constexpr int MENU_D = 46, UNDO_D = 42;   // round button sizes
+static constexpr int MENU_D = 46, MENU_DH = 52, UNDO_D = 42;   // center button sizes (the menu button is a D20, a bit taller than wide)
+LV_IMG_DECLARE(img_menu);
 static lv_obj_t *s_menu_btn;     // for the link badge
 static lv_obj_t *s_base;         // horizontal solo view: the turned box everything is in, else nullptr
 static lv_obj_t *s_strip;        // in there: covers the bar, to draw it again
@@ -1378,8 +1379,6 @@ static void style_round(lv_obj_t *b, lv_color_t c, lv_color_t icon)
     }
 }
 
-static lv_color_t contrast(lv_color_t c) { return lv_color_brightness(c) > 170 ? lv_color_black() : lv_color_white(); }
-
 // Menu sits where tiles meet (seats.h); undo pops up beside it for a few seconds after a
 // change, along the gap between tiles (below or above it when that gap is upright;
 // left of it in the bar, where pass turn is on the right).
@@ -1390,15 +1389,15 @@ static void center_points(lv_point_t menu, lv_point_t *undo)
     const int side = bar ? 0 : bar_spot() ? -1 : seats::undo_side(n, seating(n));
     // The plane button is opposite undo. With a wide tile there (its life total
     // is in the way), it is on undo's side and undo pops up behind it.
-    const int far = (MENU_D + UNDO_RING) / 2 + 3, near = (MENU_D + PLANE_D) / 2 - 1;
+    const int far = (MENU_DH + UNDO_RING) / 2 + 3, near = ((side ? MENU_DH : MENU_D) + PLANE_D) / 2 - 1;
     const bool stack = plane_on() && side < 0;
     s_plane_at = stack ? lv_point_t{menu.x, (lv_coord_t)(menu.y - near)}
                : side ? lv_point_t{menu.x, (lv_coord_t)(menu.y - side * near)}
                       : lv_point_t{(lv_coord_t)(menu.x + (bar ? 1 : -1) * near), menu.y};
     *undo = side ? lv_point_t{menu.x, (lv_coord_t)(menu.y + side * (far + (stack ? PLANE_D - 2 : 0)))}
                       : lv_point_t{(lv_coord_t)(menu.x + (bar ? -1 : 1) * ((MENU_D + UNDO_RING) / 2 + 3)), menu.y};
-    s_avoid[0] = {(lv_coord_t)(menu.x - MENU_D / 2), (lv_coord_t)(menu.y - MENU_D / 2),
-                  (lv_coord_t)(menu.x + MENU_D / 2), (lv_coord_t)(menu.y + MENU_D / 2)};
+    s_avoid[0] = {(lv_coord_t)(menu.x - MENU_D / 2), (lv_coord_t)(menu.y - MENU_DH / 2),
+                  (lv_coord_t)(menu.x + MENU_D / 2), (lv_coord_t)(menu.y + MENU_DH / 2)};
     s_avoid[1] = {(lv_coord_t)(undo->x - UNDO_RING / 2), (lv_coord_t)(undo->y - UNDO_RING / 2),
                   (lv_coord_t)(undo->x + UNDO_RING / 2), (lv_coord_t)(undo->y + UNDO_RING / 2)};
     if (plane_on()) s_avoid[2] = {(lv_coord_t)(s_plane_at.x - PLANE_D / 2), (lv_coord_t)(s_plane_at.y - PLANE_D / 2),
@@ -1542,14 +1541,16 @@ static void build_center(lv_obj_t *scr, lv_point_t menu, lv_point_t undo)
             lv_obj_center(theme::label(s_level, "", &lv_font_montserrat_12, lv_color_black()));
         }
     }
-    lv_obj_t *mb = round_btn(scr, menu, MENU_D, ICON_MENU, menu_cb);
+    // Menu: the D20 from the logo with the menu lines on it, the same in every theme.
+    lv_obj_t *mb = lv_btn_create(scr);
+    lv_obj_remove_style_all(mb);
+    lv_obj_set_size(mb, MENU_D, MENU_DH);
+    lv_obj_set_pos(mb, menu.x - MENU_D / 2, menu.y - MENU_DH / 2);
+    lv_obj_set_style_bg_img_src(mb, &img_menu, 0);
+    lv_obj_set_style_bg_img_recolor(mb, lv_color_white(), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_img_recolor_opa(mb, 70, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(mb, menu_cb, LV_EVENT_CLICKED, nullptr);
     s_menu_btn = mb;
-    // Modern keeps its slate button; others use the theme's accent (mono
-    // themes their ink color); Fantasy is bronze with a gold icon inside the trim.
-    if (theme::gold_trim()) style_round(mb, theme::surface_hi(), theme::accent());
-    else if (theme::mono()) style_round(mb, menu_color(), theme::bg());
-    else if (theme::current() == theme::THEME_MODERN) style_round(mb, menu_color(), theme::text());
-    else style_round(mb, menu_color(), contrast(menu_color()));
 }
 
 // ---------------------------------------------------------------- refresh

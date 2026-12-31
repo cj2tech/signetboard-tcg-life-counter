@@ -1,6 +1,1 @@
-Added: Players tab in Tools: save the people you play with, with wins, losses and draws [[Tools#Players]]
-Added: Who's playing? in a new game, to pick saved players for the seats [[Playing a Game#Starting a game]]
-Added: Who won? when a game ends, saved to everyone's stats [[Playing a Game#Who won?]]
-Added: People who set a name on their own board are added when you link, with a sync icon [[Tools#Players with their own board]]
-Added: Device name, shown to others when you host a game [[Linking Boards#Names]]
-Changed: Player name moved from Settings > Sync to Tools > Players [[Tools#Your profile]]
+Changed: The menu button is now the D20 from the logo, with the menu lines on it [[Playing a Game]]
