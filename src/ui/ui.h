@@ -175,6 +175,8 @@ const char *ui_view_name();            // "Solo", "Duo", ...
 void ui_start_link(const uint8_t *who, const uint8_t *colors, int count, int players, void (*done)());
 bool ui_start_is_open();
 void ui_start_close();
+const lv_img_dsc_t *ui_menu_die();    // its picture (menu_die.cpp)
+void ui_die_colors(uint32_t c[5]);    // the theme's dice: body, face, edge, ink, bottom of a fade (tools.cpp)
 lv_point_t ui_menu_button_pos();
 bool ui_has_side_tiles();         // center of the round menu button (link badge)
 lv_obj_t *ui_game_base();         // horizontal solo view: holds the whole game screen, 480 x 320 (then ui_rot_dirty()

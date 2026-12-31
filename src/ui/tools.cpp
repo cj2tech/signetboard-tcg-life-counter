@@ -108,6 +108,12 @@ static const DieLook DICE[theme::NUM_THEMES] = {
     {0x306230, 0x8BAC0F, 0x0F380F, 0x0F380F, 0},          // Handheld: two greens
 };
 
+void ui_die_colors(uint32_t c[5])   // for the menu button
+{
+    const DieLook &d = DICE[theme::current()];
+    c[0] = d.body; c[1] = d.face; c[2] = d.edge; c[3] = d.ink; c[4] = d.grad;
+}
+
 // Coin look per theme, in THEME_ order: heads, then tails.
 struct CoinLook { uint32_t face, rim, ink, grad; };   // grad: bottom color of a vertical fade (0 = none)
 static const CoinLook COINS[theme::NUM_THEMES][2] = {

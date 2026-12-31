@@ -1,1 +1,1 @@
-Changed: The menu button is now the D20 from the logo, with the menu lines on it [[Playing a Game]]
+Changed: The D20 menu button now has the colors of each theme's dice [[Settings]]

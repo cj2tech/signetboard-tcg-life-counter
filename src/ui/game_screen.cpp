@@ -94,7 +94,6 @@ static lv_obj_t *s_undo_ring;
 static uint32_t  s_undo_until;          // undo button shows until this tick
 static uint32_t  s_undo_len;            // full countdown length, ms
 static constexpr int MENU_D = 46, MENU_DH = 52, UNDO_D = 42;   // center button sizes (the menu button is a D20, a bit taller than wide)
-LV_IMG_DECLARE(img_menu);
 static lv_obj_t *s_menu_btn;     // for the link badge
 static lv_obj_t *s_base;         // horizontal solo view: the turned box everything is in, else nullptr
 static lv_obj_t *s_strip;        // in there: covers the bar, to draw it again
@@ -1541,12 +1540,12 @@ static void build_center(lv_obj_t *scr, lv_point_t menu, lv_point_t undo)
             lv_obj_center(theme::label(s_level, "", &lv_font_montserrat_12, lv_color_black()));
         }
     }
-    // Menu: the D20 from the logo with the menu lines on it, the same in every theme.
+    // Menu: the D20 from the logo with the menu lines on it, in the theme's dice colors.
     lv_obj_t *mb = lv_btn_create(scr);
     lv_obj_remove_style_all(mb);
     lv_obj_set_size(mb, MENU_D, MENU_DH);
     lv_obj_set_pos(mb, menu.x - MENU_D / 2, menu.y - MENU_DH / 2);
-    lv_obj_set_style_bg_img_src(mb, &img_menu, 0);
+    lv_obj_set_style_bg_img_src(mb, ui_menu_die(), 0);
     lv_obj_set_style_bg_img_recolor(mb, lv_color_white(), LV_STATE_PRESSED);
     lv_obj_set_style_bg_img_recolor_opa(mb, 70, LV_STATE_PRESSED);
     lv_obj_add_event_cb(mb, menu_cb, LV_EVENT_CLICKED, nullptr);
