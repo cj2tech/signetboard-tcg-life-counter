@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Makes update.txt, the file boards read to find an update (src/net/update.cpp).
 
-Usage: make_update.py firmware.bin update.txt [tag]
+Usage: make_update.py firmware.bin update.txt [tag [notes.md]]
 The version comes from src/version.h, the list of changes from whats-new.txt.
-With a tag, it must be "v" + the version.
+With a tag, it must be "v" + the version. notes.md gets the text for the
+releases page.
+
+A line in whats-new.txt can end with a wiki page, like [[Tools]] or
+[[Updating#Error codes]]. The releases page links to it, boards don't show it.
 """
 import hashlib
 import pathlib
@@ -26,9 +30,40 @@ if firmware[:1] != b"\xe9" or len(firmware) > MAX_SIZE:
 if version.encode() not in firmware:
     sys.exit(f"This firmware was not built from version {version}")
 
-notes = [line.strip() for line in (ROOT / "whats-new.txt").read_text("utf-8").splitlines() if line.strip()]
+WIKI = "https://github.com/cj2tech/signetboard-tcg-life-counter/wiki"
+KINDS = ["Added", "Changed", "Removed", "Fixed"]
+
+
+def wiki_link(target):
+    """[[Page#Heading]] as a link, if docs/Wiki has it."""
+    page, _, heading = target.partition("#")
+    file = ROOT / "docs/Wiki" / (page.replace(" ", "-") + ".md")
+    if not file.exists():
+        sys.exit(f"whats-new.txt: there is no wiki page {page}")
+    if heading and heading not in re.findall(r"^#+ (.+?) *$", file.read_text("utf-8"), re.M):
+        sys.exit(f"whats-new.txt: the wiki page {page} has no heading {heading}")
+    anchor = "#" + re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-") if heading else ""
+    return f"[{heading or page}]({WIKI}/{file.stem}{anchor})"
+
+
+notes, page = [], {kind: [] for kind in KINDS}
+for line in (ROOT / "whats-new.txt").read_text("utf-8").splitlines():
+    note, target = re.fullmatch(r"(.*?)\s*(?:\[\[(.+?)\]\])?\s*", line).groups()
+    if not note:
+        continue
+    notes.append(note)
+    kind, _, text = note.partition(": ")
+    if kind not in KINDS:
+        sys.exit(f"whats-new.txt: start each line with {', '.join(KINDS)}: {note}")
+    page[kind].append(f"- {text}" + (f" (wiki: {wiki_link(target)})" if target else ""))
+if not notes:
+    sys.exit("whats-new.txt is empty")
 text = "\n".join([version, str(len(firmware)), hashlib.sha256(firmware).hexdigest(), *notes]) + "\n"
 if len(text.encode()) > MAX_TEXT:
     sys.exit("whats-new.txt is too long")
 pathlib.Path(sys.argv[2]).write_text(text, "utf-8", newline="\n")
+if len(sys.argv) > 4:
+    parts = [f"### {kind}\n" + "\n".join(page[kind]) for kind in KINDS if page[kind]]
+    parts.append(f"How everything works: [the wiki]({WIKI})")
+    pathlib.Path(sys.argv[4]).write_text("\n\n".join(parts) + "\n", "utf-8", newline="\n")
 print(text)

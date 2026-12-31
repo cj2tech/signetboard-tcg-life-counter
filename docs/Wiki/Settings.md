@@ -123,6 +123,6 @@ Installs a new version. See [[Updating]].
 
 ![The factory reset warning](images/factory-reset.png)
 
-**Settings > Device > Factory Reset** erases the game, history, settings, player name and
-saved Wi-Fi networks. Hold the red button for two seconds to confirm. **It cannot be
+**Settings > Device > Factory Reset** erases the game, history, settings, names, saved
+players, stats and Wi-Fi networks. Hold the red button for two seconds to confirm. **It cannot be
 undone.** The firmware version stays the same.

@@ -30,3 +30,39 @@ turns off.
 ## History
 
 The last 96 changes, newest first. **Undo last change** takes them back one at a time.
+
+## Players
+
+![The Players tab, a player's page and merging](images/players.png)
+
+Saves the people you play with and their wins, losses and draws. No SD card is needed.
+
+### Your profile
+
+- **Wins, losses and draws** of your games on this board.
+- **Your name** is shown on your life total, also on [linked boards](Linking-Boards).
+- **Device name** is what others see when you host a game. It is separate from your name.
+  Without one, they see **Board** and the last 4 characters of the board's ID, like **Board 2C91**.
+
+### Other players
+
+Tap **New player** to add someone. The board saves up to 40 players, with names of up to 11
+letters. Tap a player to see their games, win rate, wins and losses, and how you do against them:
+
+- **Edit name** changes the name, for example to add a last initial.
+- **Merge** makes one player out of two and adds up their stats. It cannot be undone.
+- **Delete player** removes the player and their stats.
+
+### Players with their own board
+
+People who set a name on their own board are added when you play a linked game, with a sync icon
+next to their name. When they change their name, it changes on your list too, unless you edited it
+yourself.
+
+If a new board has the same name as someone on your list, you are asked if it is the same person.
+**Yes** merges the two. You can also merge them later.
+
+### How games are counted
+
+When a game ends, the board asks [who won](Playing-a-Game#who-won). Each board keeps its own stats,
+and a [factory reset](Settings#factory-reset) erases them.

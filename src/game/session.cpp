@@ -1,5 +1,6 @@
 #include "session.h"
 #include "storage.h"
+#include "people.h"
 #include "../net/link.h"
 #include <string.h>
 #include <stddef.h>
@@ -93,6 +94,7 @@ void session_init()
     if (s_setup.planes) s_setup.planes = s_plane_sets;
     if (s_setup.schemes) s_setup.schemes = s_scheme_sets;
     clamp_players();
+    people::init();
 }
 
 Setup &session_setup() { return s_setup; }
@@ -333,8 +335,19 @@ void session_set_cmd_dmg_hits_life(bool on)
     link_on_rule(on);
 }
 
+void session_set_player_name(int player, const char *name)
+{
+    if (!strcmp(s_game.player(player).name, name)) return;
+    s_game.set_name(player, name);
+    touch_game();
+    link_on_host_change();
+}
+
+void session_save_soon() { s_last_change = storage_millis(); }
+
 void session_save_now()
 {
+    people::save();
     if (s_dirty_game) {
         storage_save("state", &s_game.raw_state(), sizeof(State));
         storage_save("hist", &s_game.raw_history(), sizeof(History));
@@ -380,11 +393,12 @@ void session_factory_reset()
 {
     link_stop();
     s_dirty_game = s_dirty_set = s_dirty_seats = s_dirty_dim = s_dirty_lock = s_dirty_planes = s_dirty_schemes = s_dirty_custom = s_dirty_solo = false;   // nothing may be saved again on the way out
+    people::forget();
     storage_erase();
     storage_restart();
 }
 
 void session_tick()
 {
-    if ((s_dirty_game || s_dirty_set || s_dirty_seats || s_dirty_dim || s_dirty_lock || s_dirty_planes || s_dirty_schemes || s_dirty_custom) && storage_millis() - s_last_change > SAVE_DELAY_MS) session_save_now();
+    if ((s_dirty_game || s_dirty_set || s_dirty_seats || s_dirty_dim || s_dirty_lock || s_dirty_planes || s_dirty_schemes || s_dirty_custom || s_dirty_solo || people::dirty()) && storage_millis() - s_last_change > SAVE_DELAY_MS) session_save_now();
 }

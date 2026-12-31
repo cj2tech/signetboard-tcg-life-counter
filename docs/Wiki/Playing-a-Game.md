@@ -13,16 +13,16 @@ The board always starts here, after a restart or after it was switched off.
 | Sync Play | Turns Sync on and opens it, to [link boards](Linking-Boards) |
 | Settings | Opens the [[Settings]] |
 
-The Quick Play buttons only ask what to show and who sits where. See [starting a game](#starting-a-game).
+The Quick Play buttons only ask who is playing (once you have saved a name), what to show and who sits where. See [starting a game](#starting-a-game).
 
 To come back here during a game, open **Settings > Device** and tap **Return to Title**. The
 game stays as it is.
 
 ## Starting a game
 
-![Choosing the game mode, the players, the starting life, the view and the seating](images/start-game.png)
+![Choosing the game mode, the players, who they are, the starting life, the view and the seating](images/start-game.png)
 
-**New Game** asks five things:
+**New Game** asks six things:
 
 1. **Game mode:** **Standard**, **Commander** with commander damage,
    [2HG Standard or 2HG Commander](#two-headed-giant), [Planechase](#planechase), [Archenemy](#archenemy),
@@ -30,14 +30,17 @@ game stays as it is.
 2. **How many players?** 1 to 8. Two-Headed Giant is for four or six, and asks who plays together
    after the life total. Kingdoms is for five or six.
    Archenemy is for three to eight, and asks who it is before the life total.
-3. **Starting life total:** 20, 30, 40 (more for [teams](#two-headed-giant)) or **Custom**, any number up to 999. With two players in
+3. **Who's playing?** Tap a seat to pick a [saved player](Tools#players), add a new one or choose
+   **Guest**. The board remembers who sat where, so for the same group just tap **Next**.
+   Guests have no stats. On linked boards, names come from the boards.
+4. **Starting life total:** 20, 30, 40 (more for [teams](#two-headed-giant)) or **Custom**, any number up to 999. With two players in
    Standard, you can also turn on [Best of 3](#best-of-3).
    Planechase, Archenemy, Bounty and Kingdoms have a switch for commander damage here.
    Kingdoms also asks for secret or public roles and the King's life. Tap **Next** to go on.
-4. **What to show?** **Party** shows the whole table, **Focus** your player with the others'
+5. **What to show?** **Party** shows the whole table, **Focus** your player with the others'
    life totals above, and **Solo** only your player. Focus and Solo skip the next question.
    Linked boards choose this when they [pick their players](Linking-Boards#which-players-a-board-shows).
-5. **Who sits where?** Each picture shows where the players sit and which way their tiles
+6. **Who sits where?** Each picture shows where the players sit and which way their tiles
    face. Tap the one that fits your table. One player skips this step.
 
 The game then starts, and the board picks who goes first. In Kingdoms the King does, after everyone has seen their role. The arrow at the top goes back one
@@ -306,6 +309,21 @@ Use the [title page](#title-page), or **Settings > Game**:
 
 Games are saved about 1.5 seconds after the last change, so switching the board off does not
 lose the game.
+
+## Who won?
+
+![Who's playing, picking a player and who won](images/whos-playing.png)
+
+With you or another [saved player](Tools#players) in the game, the board asks who won when only one
+player or team is left, or when you end the game yourself. Tap the winner to save it.
+
+- **Draw** counts as a game, but not as a win or a loss.
+- **Keep playing** closes the question and saves nothing yet.
+- **Don't save this game** leaves the stats as they are.
+
+[Best of 3](#best-of-3) and [Kingdoms](#kingdoms) are saved by themselves, and a best of 3 counts as
+one game. On linked boards, one answer counts on all of them. A board with an older version does not
+keep stats.
 
 ## Turn tracker
 

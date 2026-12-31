@@ -11,10 +11,9 @@
 
 using namespace game;
 
-enum Page : uint8_t { PG_NONE, PG_START, PG_HOST, PG_JOIN, PG_SEAT, PG_JOINED, PG_LOBBY, PG_WAIT, PG_NAME };
+enum Page : uint8_t { PG_NONE, PG_START, PG_HOST, PG_JOIN, PG_SEAT, PG_JOINED, PG_LOBBY, PG_WAIT };
 static lv_obj_t *s_root, *s_body;   // full-screen page (join, pick players) and what is being filled
 static lv_obj_t *s_tab;             // Menu > Settings > Sync tab while it exists
-static lv_obj_t *s_name_ta;         // name page: the typed name
 static Page      s_page = PG_NONE;
 static uint8_t   s_pick_code;          // game picked on the Join page
 static uint8_t   s_pick_mask;          // "pick this board's players" selection
@@ -38,7 +37,6 @@ static void back_cb(lv_event_t *)
     ui_sound_click();
     switch (s_page) {
     case PG_JOIN: link_stop(); show(PG_START); break;
-    case PG_NAME: s_name_ta = nullptr; ui_link_close(); ui_link_open(); break;
     case PG_SEAT:
         if (s_pick != PK_MENU) { s_pick = PK_MENU; show(PG_SEAT); break; }   // back to the choices
         if (link_status() == LinkStatus::Hosting) show(link_started() ? PG_HOST : PG_LOBBY);
@@ -263,6 +261,7 @@ static void host_new_ask_cb(lv_event_t *e)
 static void host_new_cb(lv_event_t *)
 {
     ui_sound_click();
+    if (ui_people_before([](void *) { host_new(); }, nullptr)) return;   // who won the one that is on?
     if (ui_game_in_progress()) ui_ask("Host new game?", "The current game is lost.", host_new_ask_cb, nullptr);
     else host_new();
 }
@@ -278,6 +277,7 @@ static void again_ask_cb(lv_event_t *e)
 static void again_cb(lv_event_t *)
 {
     ui_sound_click();
+    if (ui_people_before([](void *) { ui_start_new(); }, nullptr)) return;
     ui_ask("Start new game?", "The current game is lost on every linked board.", again_ask_cb, nullptr);
 }
 
@@ -288,8 +288,6 @@ static void stop_cb(lv_event_t *) { ui_sound_down(); link_stop(); show(PG_START)
 static void take_over_cb(lv_event_t *) { ui_sound_up(); link_take_over(); show(PG_HOST); }
 static void lobby_cb(lv_event_t *) { ui_sound_click(); link_lobby_open(true); show(PG_LOBBY); }
 
-static void name_open_cb(lv_event_t *) { ui_sound_click(); show(PG_NAME); }
-
 static void sync_sw_cb(lv_event_t *e)
 {
     bool on = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
@@ -298,7 +296,7 @@ static void sync_sw_cb(lv_event_t *e)
     lv_async_call([](void *) { show(PG_START); }, nullptr);   // this switch is rebuilt
 }
 
-// Top of the Sync tab: the switch and this board's name.
+// Top of the Sync tab: the switch.
 static void sync_header(lv_obj_t *b)
 {
     if (!in_tab()) return;
@@ -314,17 +312,6 @@ static void sync_header(lv_obj_t *b)
     if (link_enabled()) lv_obj_add_state(sw, LV_STATE_CHECKED);
     lv_obj_align(sw, LV_ALIGN_RIGHT_MID, 0, 0);
     lv_obj_add_event_cb(sw, sync_sw_cb, LV_EVENT_VALUE_CHANGED, nullptr);
-    if (!link_enabled()) return;
-    const char *nm = session_settings().board_name;
-    char buf[48];
-    snprintf(buf, sizeof buf, "%s", nm[0] ? nm : "Player");
-    lv_obj_t *nb = theme::button(b, nullptr, lv_pct(100), 44, name_open_cb, nullptr);
-    l = theme::label(nb, "Player name", &lv_font_montserrat_16, theme::text_dim());
-    lv_obj_align(l, LV_ALIGN_LEFT_MID, 8, 0);
-    l = theme::label(nb, buf, &lv_font_montserrat_18, theme::text());
-    lv_obj_align(l, LV_ALIGN_RIGHT_MID, -34, 0);
-    l = theme::label(nb, LV_SYMBOL_EDIT, &lv_font_montserrat_16, theme::text_dim());
-    lv_obj_align(l, LV_ALIGN_RIGHT_MID, -8, 0);
 }
 
 static void build_start()
@@ -773,160 +760,6 @@ static void build_wait()
     theme::button(b, "Leave table", lv_pct(100), 44, leave_cb, nullptr);
 }
 
-// ---------------------------------------------------------------- board name
-
-
-static char      s_name[NAME_LEN];
-static bool      s_shift;            // next letter is a capital
-static bool      s_auto;             // shift was turned on by itself (first letter)
-static bool      s_caps;             // caps lock: shift tapped twice
-static lv_obj_t *s_letters[26];      // letter key labels, to show the case
-static lv_obj_t *s_shift_btn;
-
-static void keys_show()
-{
-    for (int i = 0; i < 26; i++) {
-        if (!s_letters[i]) continue;
-        uintptr_t k = (uintptr_t)lv_obj_get_user_data(s_letters[i]);
-        char t[2] = {(char)((s_shift || s_caps) ? k - 32 : k), 0};
-        lv_label_set_text(s_letters[i], t);
-    }
-    if (s_shift_btn) {
-        bool on = s_shift || s_caps;
-        theme::set_fill(s_shift_btn, on ? theme::accent() : theme::surface_hi());
-        lv_obj_t *l = lv_obj_get_child(s_shift_btn, 0);
-        lv_obj_set_style_text_color(l, on ? theme::on(theme::accent()) : theme::text(), 0);
-        lv_label_set_text(l, s_caps ? LV_SYMBOL_UP LV_SYMBOL_UP : LV_SYMBOL_UP);
-    }
-}
-
-static void name_save()
-{
-    Settings &st = session_settings();
-    const char *t = s_name;
-    while (*t == ' ') t++;
-    strncpy(st.board_name, t, sizeof st.board_name - 1);
-    st.board_name[sizeof st.board_name - 1] = 0;
-    for (int i = (int)strlen(st.board_name) - 1; i >= 0 && st.board_name[i] == ' '; i--) st.board_name[i] = 0;
-    if (!strcasecmp(st.board_name, "Player")) st.board_name[0] = 0;   // the default
-    session_settings_dirty();
-    session_save_now();
-    link_name_changed();
-}
-
-static void name_show()
-{
-    if (!s_name_ta) return;
-    char buf[NAME_LEN + 2];
-    snprintf(buf, sizeof buf, "%s|", s_name);
-    lv_label_set_text(s_name_ta, buf);
-}
-
-// Keys: letters, 1 = backspace, 2 = clear, 3 = done, 4 = shift.
-static void key_cb(lv_event_t *e)
-{
-    uintptr_t k = (uintptr_t)lv_event_get_user_data(e);
-    int n = (int)strlen(s_name);
-    ui_sound_click();
-    if (k == 4) {   // shift: once = next letter, again = caps lock, again = off
-        // On by itself for the first letter: a tap turns it off, for a small letter.
-        if (s_caps) { s_caps = false; s_shift = false; }
-        else if (s_shift && s_auto) s_shift = false;
-        else if (s_shift) { s_caps = true; s_shift = false; }
-        else s_shift = true;
-        s_auto = false;
-        keys_show();
-        return;
-    }
-    if (k == 1) { if (n) s_name[n - 1] = 0; if (n <= 1) s_shift = s_auto = true; }
-    else if (k == 2) { s_name[0] = 0; s_shift = s_auto = true; }
-    else if (k == 3) {
-        name_save();
-        ui_sound_up();
-        s_name_ta = nullptr;
-        lv_async_call([](void *) { ui_link_close(); ui_link_open(); }, nullptr);
-        return;
-    } else if (n < NAME_LEN - 1) {
-        char c = (char)k;
-        if (c >= 'a' && c <= 'z' && (s_shift || s_caps)) c -= 32;
-        if (!(c == ' ' && (n == 0 || s_name[n - 1] == ' '))) { s_name[n] = c; s_name[n + 1] = 0; }
-        s_shift = s_auto = false;
-    }
-    keys_show();
-    name_show();
-}
-
-static lv_obj_t *key(lv_obj_t *row, const char *txt, uintptr_t k, int w, int h, bool accent = false)
-{
-    lv_obj_t *b = theme::button(row, nullptr, w, h, key_cb, (void *)k);
-    lv_obj_set_style_pad_all(b, 0, 0);
-    lv_obj_set_style_radius(b, theme::rad(6), 0);
-    if (accent) theme::set_fill(b, theme::accent());
-    lv_obj_t *l = theme::label(b, txt, &lv_font_montserrat_18, accent ? theme::on(theme::accent()) : theme::text());
-    lv_obj_center(l);
-    return b;
-}
-
-static lv_obj_t *key_row(lv_obj_t *kb, int w, int h)
-{
-    lv_obj_t *row = lv_obj_create(kb);
-    theme::plain(row);
-    lv_obj_set_size(row, w, h);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 4, 0);
-    return row;
-}
-
-static void build_name()
-{
-    lv_obj_t *b = page("Player name");
-    text(b, "Shown on every linked board for the first player on this board. "
-            "Leave it empty to keep Player 1, Player 2...", &lv_font_montserrat_14, theme::text_dim());
-    snprintf(s_name, sizeof s_name, "%s", session_settings().board_name);
-    lv_obj_t *field = lv_obj_create(b);
-    theme::plain(field);
-    lv_obj_set_size(field, lv_pct(100), 48);
-    lv_obj_set_style_bg_color(field, theme::bg(), 0);
-    lv_obj_set_style_bg_opa(field, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(field, theme::rad(8), 0);
-    lv_obj_set_style_border_width(field, 2, 0);
-    lv_obj_set_style_border_color(field, theme::accent(), 0);
-    s_name_ta = theme::label(field, "", &lv_font_montserrat_22, theme::text());
-    lv_obj_align(s_name_ta, LV_ALIGN_LEFT_MID, 10, 0);
-
-    // Keyboard at the bottom of the page: big plain keys, capitals shown.
-    const int W = 308, gap = 4, kh = 50, kw = (W - gap * 9) / 10;
-    lv_obj_t *kb = lv_obj_create(s_root);
-    theme::plain(kb);
-    lv_obj_set_size(kb, W, kh * 4 + gap * 3);
-    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, -8);
-    lv_obj_set_flex_flow(kb, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(kb, gap, 0);
-    static const char *const ROWS[3] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
-    const int wide = (W - 7 * kw - 8 * gap) / 2;   // shift and backspace beside Z..M
-    memset(s_letters, 0, sizeof s_letters);
-    s_caps = false;
-    s_shift = s_auto = !s_name[0];   // first letter: capital unless shift is tapped off
-    for (int r = 0; r < 3; r++) {
-        lv_obj_t *row = key_row(kb, W, kh);
-        if (r == 2) s_shift_btn = key(row, LV_SYMBOL_UP, 4, wide, kh);
-        for (const char *c = ROWS[r]; *c; c++) {
-            lv_obj_t *l = lv_obj_get_child(key(row, "", (uintptr_t)*c, kw, kh), 0);
-            lv_obj_set_user_data(l, (void *)(uintptr_t)*c);
-            s_letters[*c - 'a'] = l;
-        }
-        if (r == 2) key(row, LV_SYMBOL_BACKSPACE, 1, wide, kh);
-    }
-    lv_obj_t *row = key_row(kb, W, kh);
-    key(row, "Clear", 2, kw * 2 + gap, kh);
-    lv_obj_t *sp = key(row, "Space", ' ', 10, kh);
-    lv_obj_set_flex_grow(sp, 1);
-    key(row, LV_SYMBOL_OK " Done", 3, kw * 3 + gap * 2, kh, true);
-    keys_show();
-    name_show();
-}
-
 static void show(Page p)
 {
     s_page = p;
@@ -938,7 +771,6 @@ static void show(Page p)
     case PG_JOINED: build_joined(); break;
     case PG_LOBBY:  build_lobby(); break;
     case PG_WAIT:   build_wait(); break;
-    case PG_NAME:   build_name(); break;
     default: break;
     }
 }
@@ -1019,7 +851,7 @@ static void chip_update()
         drawn = what;
         ui_rot_dirty(base);
     };
-    if (!on || s_root || ui_menu_is_open() || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open() || ui_match_is_open() || ui_planes_is_open() || ui_kingdom_is_open()) {   // would cover the pick's banner
+    if (!on || s_root || ui_menu_is_open() || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open() || ui_match_is_open() || ui_people_asks() || ui_planes_is_open() || ui_kingdom_is_open()) {   // would cover the pick's banner
         if (s_chip) lv_obj_add_flag(s_chip, LV_OBJ_FLAG_HIDDEN);
         if (s_chip2) lv_obj_add_flag(s_chip2, LV_OBJ_FLAG_HIDDEN);
         draw(1);

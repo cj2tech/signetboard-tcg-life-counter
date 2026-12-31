@@ -29,13 +29,9 @@ jobs:
       - if: env.TAG
         run: pio run -e esp32s3
       - if: env.TAG
-        run: python tools/make_update.py .pio/build/esp32s3/firmware.bin update.txt "$TAG"
+        run: python tools/make_update.py .pio/build/esp32s3/firmware.bin update.txt "$TAG" notes.md
       - if: env.TAG
         run: |
-          for kind in Added Changed Removed Fixed; do
-            if grep -q "^$kind: " whats-new.txt; then echo "### $kind"; sed -n "s/^$kind: /- /p" whats-new.txt; fi
-          done > notes.md
-          [ -s notes.md ] || cp whats-new.txt notes.md
           # The tag points to a copy of this upload that GitHub makes and signs
           # itself, so it shows as Verified without a key stored anywhere. If
           # that fails, the release still goes out, without the badge.

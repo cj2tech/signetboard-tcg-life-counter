@@ -12,6 +12,7 @@ src/hal/              screen, sound, battery, power button, sleep and pins
 src/game/game.*       game rules, history and undo (no Arduino code)
 src/game/session.*    the running game and settings
 src/game/             also the cards and rules of planes, schemes, bounties, dungeons and Kingdoms
+src/game/people.*     saved players, who sits where and their stats
 src/game/storage*     saving to flash
 src/net/link*         linking boards over ESP-NOW
 src/net/wlan*         Wi-Fi
@@ -42,6 +43,8 @@ tools/make_installer.py  puts a release into the web installer (`web/`, publishe
   press them.
 - Light sleep (`power.cpp`) stops LVGL's clock first. Do not draw while the panel is asleep:
   it sends no frame signal, and drawing waits for one.
+- A saved player with their own board is known by that board's id, not by the name. The result of
+  a linked game is its own packet (`P_RESULT`), which older versions ignore.
 - The game is saved about 1.5 seconds after the last change.
 - An update goes to the other half of the flash. The board starts it only if its
   checksum is right, and goes back to the old version if the new one crashes in its
@@ -53,7 +56,10 @@ tools/make_installer.py  puts a release into the web installer (`web/`, publishe
 
 1. Raise `APP_VERSION` in `src/version.h` and list the changes in `whats-new.txt`,
    one per line, starting with `Added:`, `Changed:`, `Removed:` or `Fixed:`. The
-   releases page groups them by that word.
+   releases page groups them by that word. A line can end with a page of the wiki,
+   like `[[Tools]]` or `[[Updating#Error codes]]`: the releases page links to it, and
+   boards don't show it. The page has to be in `docs/Wiki`, or the build stops, so
+   upload the wiki too.
 2. Push to `main`. GitHub sees the new version number, builds the firmware and
    publishes the release (`.github/workflows/release.yml`). To start it by hand:
    Actions > Release > Run workflow.

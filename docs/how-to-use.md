@@ -6,13 +6,16 @@ The board always starts here, also after it was switched off:
 
 - **Resume** goes back to the game in progress. It shows the number of players, the
   game type and the turn.
-- **New Game** asks for the game mode, how many players, the starting life, what to show and
+- **New Game** asks for the game mode, how many players, who they are, the starting life, what to show and
   who sits where.
 - **Quick Play** has two buttons. **Standard** is a best of 3 for two players with 20 life,
   and **Commander** is a game for four with 40 life. Both only ask what to show and who
   sits where.
 - **Sync Play** turns Sync on and opens it, to link boards.
 - **Settings** opens the menu.
+
+**Who's playing?** puts saved players in the seats. Tap a seat to pick one, add a new one or
+choose **Guest**. The board remembers the last group, so usually you just tap **Next**.
 
 **What to show?** sets the view: **Party** is the whole table, **Focus** is your player
 with the others' life totals above, and **Solo** is only your player. Focus and Solo
@@ -211,6 +214,13 @@ tap its **+** for +1, and hold for steps of 5.
 - **Dice:** tap a die to roll it. To roll up to 20, set the count and press
   **Roll**. The D2 is a coin, and there is a planar die for Planechase cards of your own.
 - **History:** every change, newest first, with undo.
+- **Players:** your name, your device's name, and the people you play with, each with their
+  wins and losses. Tap a player to see how you do against them, edit the name, merge two
+  players or delete one. People who set a name on their own board are added when you play a
+  linked game, with a sync icon.
+
+When a game ends, the board asks **Who won?** and saves it to everyone's stats. It only asks
+when you or a saved player is in the game. Best of 3 and Kingdoms are saved by themselves.
 
 ## Settings
 
@@ -273,6 +283,10 @@ Boards talk to each other directly, so no Wi-Fi network is needed.
 
 **Who goes first?** plays on every linked board at once, whichever board starts it.
 
+Your name in **Tools > Players** shows on every board, for the first player on yours.
+**Device name** is separate from it: others see it when they look for your game. One answer
+to **Who won?** counts on all boards.
+
 **End game** in **Settings > Game** ends the game on every board when the host taps it. On
 another board, only that board leaves.
 
@@ -297,5 +311,5 @@ kept. If something goes wrong, the board keeps the version it had.
 
 ## Factory reset
 
-**Settings > Device > Factory Reset** erases the game, history, settings and saved
-Wi-Fi networks. Hold the red button to confirm. It cannot be undone.
+**Settings > Device > Factory Reset** erases the game, history, settings, names, saved
+players, stats and Wi-Fi networks. Hold the red button to confirm. It cannot be undone.

@@ -75,6 +75,16 @@ void ui_planar_reset();                // free again
 void ui_planar_roll(lv_obj_t *parent, void (*done)(int face));
 void ui_planar_close();                // before the box is deleted
 
+// Saved players (people.cpp)
+namespace people { struct Seat; }
+void ui_people_build(lv_obj_t *tab);   // Menu > Tools > Players
+void ui_people_tab_gone();             // the menu closed
+void ui_people_close();                // its pages over everything
+void ui_people_tick();                 // asks who won, or whether a board's player is someone you know
+bool ui_people_asks();                 // one of its questions is on the screen
+bool ui_people_before(void (*go)(void *), void *user);   // the game is about to end: asks who won first, then go(). false = nothing to ask
+void ui_people_pick(int player, people::Seat *seats, int n, void (*done)());   // who sits there
+
 // Link boards (link_screen.cpp)
 void ui_link_init();                   // resumes a saved link; runs the link every 20 ms
 void ui_link_open();                   // Link boards page (Sync tab, or over the menu)
@@ -134,6 +144,7 @@ void ui_mode_open(void (*done)());     // only picks the mode in session_setup()
 const char *ui_mode_name(const game::Setup &su);
 
 // Rows of a settings page (menu.cpp)
+lv_obj_t *ui_section(lv_obj_t *page, const char *title);   // a titled box around some of them
 lv_obj_t *ui_row(lv_obj_t *parent, int h);
 lv_obj_t *ui_dropdown(lv_obj_t *parent, int w, lv_event_cb_t cb);
 lv_obj_t *ui_switch_row(lv_obj_t *tab, const char *text, bool on, lv_event_cb_t cb, int user);

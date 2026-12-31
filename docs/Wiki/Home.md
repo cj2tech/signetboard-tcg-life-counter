@@ -12,7 +12,7 @@ the [[Simulator]].
 | [[Getting Started]] | Parts, building and uploading the firmware, first start |
 | [[Playing a Game]] | New games, game modes, life totals, counters, undo, views and the turn tracker |
 | [[Player Panel]] | Commander damage, poison, counters and dungeons |
-| [[Tools]] | Floating mana, calculator, dice and history |
+| [[Tools]] | Floating mana, calculator, dice, history, and saved players with their stats |
 | [[Settings]] | Game mode, players, view, themes, sound, battery, Wi-Fi and factory reset |
 | [[Linking Boards]] | One game on up to eight boards |
 | [[Updating]] | New versions from GitHub or from another board |

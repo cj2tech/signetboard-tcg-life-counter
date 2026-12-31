@@ -48,6 +48,8 @@ struct LinkBoard {
     uint8_t want;             // LINK_W_*
     uint8_t mask;             // players it shows (0 = whole table)
     uint8_t number;           // "Board 2" (the host is board 1)
+    uint32_t id;              // its chip's, so always the same
+    int8_t  player;           // its own player, the one who has the name. -1 = it only shows the table
     char    name[game::NAME_LEN];   // the board's name ("" = none)
     bool    seated;           // in the game (false: waiting for the host)
 };
@@ -109,8 +111,8 @@ constexpr int LINK_CH_NONE = -1;
 int     link_wifi_rule();
 void    link_table_move(int channel);   // host: Wi-Fi is about to use this channel, take the table along
 void    link_enable(bool on);
-// Settings::board_name (Sync > Player name) changed: the table gets it. The first
-// player on that board shows the name; duplicates become "Mike 1", "Mike 2".
+// Your name (Settings::board_name) changed: the table gets it. The first player
+// on that board shows the name; duplicates become "Mike 1", "Mike 2".
 void    link_name_changed();
 int     link_found_count();   // games found while searching
 const LinkGame *link_found(int i);
@@ -136,6 +138,9 @@ bool    link_ask_pick();                      // joined board: false if the host
 void    link_share_pick(const LinkPick &p, uint32_t length_ms);   // host: tell the table until it is over
 const LinkPick &link_pick();                  // joined board, at LINK_EV_PICK: show this one
 uint8_t link_pick_asker();                    // host, at LINK_EV_PICK: the board that asks (its history mark)
+
+// Who won, told to the other boards so nobody has to answer twice. Older firmware ignores it.
+void    link_share_result(uint8_t winners);   // bit per player, 0 = a draw
 
 // Called by session.cpp only.
 void link_on_change(const game::Change &c);

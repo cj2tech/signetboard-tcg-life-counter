@@ -790,7 +790,7 @@ static void news_next()
 
 void ui_planes_tick()
 {
-    const bool busy = ui_menu_is_open() || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open() || ui_match_is_open() || ui_kingdom_is_open() || link_waiting();
+    const bool busy = ui_menu_is_open() || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open() || ui_match_is_open() || ui_people_asks() || ui_kingdom_is_open() || link_waiting();
     if (s_news && busy) { news_gone(); s_news_more = 0; }
     else if (s_news && (int32_t)(s_news_until - lv_tick_get()) <= 0) news_next();
     if (s_page) {

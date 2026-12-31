@@ -4,6 +4,7 @@
 #include "seats.h"
 #include "touch_guard.h"
 #include "trackers.h"
+#include "../game/people.h"
 #include "../game/session.h"
 #include "../game/storage.h"
 #include "../net/link.h"
@@ -19,7 +20,7 @@ static bool      s_hits;                        // Custom: commander damage also
 static int       s_custom, s_players;           // s_players 0: only the seating of the game that is on
 static bool      s_from_mode;                       // started with "Game mode"
 static bool      s_ask_mode;                        // its first page is the list of modes
-static enum { AT_MODE, AT_OPTIONS, AT_PLAYERS, AT_LIFE, AT_CUSTOM, AT_TEAMS, AT_ARCH, AT_VIEW, AT_TURN, AT_SEATS, AT_PICK } s_at;   // the page on now
+static enum { AT_MODE, AT_OPTIONS, AT_PLAYERS, AT_WHO, AT_LIFE, AT_CUSTOM, AT_TEAMS, AT_ARCH, AT_VIEW, AT_TURN, AT_SEATS, AT_PICK } s_at;   // the page on now
 static int       s_tiles;                           // tiles on this board, and whose they are
 static uint8_t   s_shown[MAX_PLAYERS];
 static bool      s_whole;                           // the new game shows everyone on this board
@@ -32,6 +33,9 @@ static void    (*s_host_done)();                  // a new game to host: go on h
 static void    (*s_view_changed)();               // the view of the game that is on, from Settings > Game
 static uint8_t   s_colors[MAX_PLAYERS];             // the players' colors, by player
 
+static people::Seat s_who[MAX_PLAYERS];             // who plays the new game
+static bool      s_who_on;                          // it is asked: not on linked boards, their names come from the boards
+
 static int16_t *s_custom_life;       // the one the Custom page is about
 static bool     s_custom_opt;        // it goes back to the options
 
@@ -42,10 +46,12 @@ static void show_mode();
 static void show_options();
 static void show_players();
 static void show_life();
+static void show_who();
 static void show_custom(const char *title = nullptr);
 static void show_teams();
 static void show_arch();
 static void show_view();
+static void after_players();
 static void show_seats();
 static void view_page();
 static void pick_page();
@@ -127,6 +133,14 @@ static void picture(lv_obj_t *card, int layout, int w, int h, int y)
 
 static void new_game()
 {
+    if (s_host_done || link_status() == LinkStatus::Hosting) people::begin(nullptr, 0);
+    else if (!link_is_client()) {
+        if (!s_who_on) {
+            memset(s_who, 0, sizeof s_who);
+            if (s_players == 1 && people::my_name()[0]) s_who[0].pid = people::ME;
+        }
+        people::begin(s_who, s_players);
+    }
     session_new_game(s_su, s_players);
     if (!s_from_mode || !is_custom(s_su)) return;
     if (s_mix.arch && !s_su.arch && !teams()) {      // one or two players had no archenemy: the next game may
@@ -157,7 +171,7 @@ static void start_game()
 }
 
 // Without asking for the mode: teams in Custom already say how many play.
-static uint8_t first_page() { return is_custom(s_su) && teams() ? AT_LIFE : AT_PLAYERS; }
+static uint8_t first_page() { return is_custom(s_su) && teams() ? s_who_on ? AT_WHO : AT_LIFE : AT_PLAYERS; }
 
 static void back_cb(lv_event_t *)
 {
@@ -167,10 +181,14 @@ static void back_cb(lv_event_t *)
     else if (s_at == AT_TURN && s_players > 1) view_page();
     else if (s_link_done || s_arch_done) ui_start_close();       // the picked players are still below
     else if (s_at == AT_OPTIONS) show_mode();
+    else if (s_at == AT_WHO && !s_from_mode) ui_start_close();   // Quick Play starts with it
     else if (s_at == first_page() && !s_ask_mode) ui_start_close();
     else if (s_at == AT_PLAYERS && is_custom(s_su)) show_options();
     else if (s_at == AT_PLAYERS) show_mode();
+    else if (s_at == AT_WHO && is_custom(s_su) && teams()) show_options();
+    else if (s_at == AT_WHO) show_players();
     else if (s_at == AT_LIFE && arch_mode()) show_arch();
+    else if (s_who_on && (s_at == AT_LIFE || (s_at == AT_ARCH && arch_mode()) || (s_at == AT_VIEW && !s_from_mode))) show_who();
     else if (s_at == AT_ARCH && arch_mode()) show_players();
     else if (s_at == AT_LIFE && teams() && is_custom(s_su)) show_options();
     else if (s_at == AT_LIFE) show_players();
@@ -224,11 +242,22 @@ static const uint8_t ORDER[] = {(uint8_t)Mode::Standard, (uint8_t)Mode::Commande
 const char *ui_mode_name(const Setup &su) { return su.mode == (uint8_t)Mode::TwoHeaded ? HEADS[team_size(su) - 2][su.cmd_dmg != 0] : MODES[su.mode < (int)Mode::Count ? su.mode : 0].name; }
 const char *ui_mode_text(const Setup &su) { return su.mode == (uint8_t)Mode::TwoHeaded ? HEADS_TEXT[su.cmd_dmg != 0] : MODES[su.mode < (int)Mode::Count ? su.mode : 0].text; }
 
+// How many play is known: who they are, then the rules.
+static void to_rules() { if (!s_from_mode) show_view(); else if (arch_mode()) show_arch(); else show_life(); }
+static void after_players()
+{
+    uint16_t id[people::MAX];
+    s_who_on = s_players > 1 && !s_host_done && !s_mode_done && (link_status() == LinkStatus::Off || link_status() == LinkStatus::Searching)
+               && (s_from_mode || people::my_name()[0] || people::list(id));     // Quick Play: only with someone to pick
+    if (s_who_on) show_who();
+    else to_rules();
+}
+
 // Custom: the size of the teams is one of its options.
 static void to_players()
 {
     s_players = is_custom(s_su) && teams() ? 2 * team_size(s_su) : 0;
-    if (s_players) show_life();
+    if (s_players) after_players();
     else show_players();
 }
 
@@ -294,8 +323,7 @@ static void players_cb(lv_event_t *e)
     s_players = (int)(intptr_t)lv_event_get_user_data(e);
     if (teams()) set_team_size(s_su, s_players / 2);
     s_su = setup_for(s_su, s_players);
-    if (arch_mode()) show_arch();
-    else show_life();
+    after_players();
 }
 
 static void show_players()
@@ -337,6 +365,63 @@ static void show_players()
         lv_obj_set_pos(b, 8 + (i & 1) * 156, 66 + i / 2 * h);
         lv_obj_set_style_text_font(lv_obj_get_child(b, 0), &lv_font_montserrat_48, 0);
     }
+}
+
+// ---------------------------------------------------------------- who's playing
+
+static void seat_name(char *t, int i)       // in the game being set up
+{
+    const people::Person *p = s_who[i].pid > people::ME ? people::get(s_who[i].pid) : nullptr;
+    const char *n = s_who[i].pid == people::ME ? people::my_name() : p ? p->name : s_who[i].name;
+    if (n[0]) snprintf(t, NAME_LEN, "%s", n);
+    else snprintf(t, NAME_LEN, "Player %d", i + 1);
+}
+
+// On the teams' and the archenemy's pages, also for the game that is on.
+static const char *name_of(int i)
+{
+    static char t[NAME_LEN];
+    if (!s_who_on || !s_players) return session_game().player(i).name;
+    seat_name(t, i);
+    return t;
+}
+
+static bool s_who_new;               // a seat was changed
+static void seat_cb(lv_event_t *e)
+{
+    ui_sound_click();
+    ui_people_pick((int)(intptr_t)lv_event_get_user_data(e), s_who, s_players, show_who);
+    s_who_new = true;
+}
+
+static void show_who()
+{
+    s_at = AT_WHO;
+    lv_obj_t *p = page("Who's playing?");
+    lv_obj_align(lv_obj_get_child(p, 1), LV_ALIGN_TOP_MID, -4, 18);
+    lv_obj_t *nx = theme::button(p, "Next", 64, 44, [](lv_event_t *) { ui_sound_click(); to_rules(); }, nullptr);
+    lv_obj_align(nx, LV_ALIGN_TOP_RIGHT, -8, 8);
+    theme::set_fill(nx, theme::accent());
+    const int cols = s_players > 4 ? 2 : 1, w = cols > 1 ? 148 : 304;
+    bool any = false;
+    for (int i = 0; i < s_players; i++) {
+        const lv_color_t c = theme::player(i), on = theme::outline() ? theme::text() : theme::on(c);
+        const bool known = s_who[i].pid || s_who[i].name[0];
+        any |= known && s_who[i].pid != people::ME;
+        lv_obj_t *b = theme::button(p, nullptr, w, 80, seat_cb, (void *)(intptr_t)i);
+        lv_obj_set_pos(b, 8 + i % cols * 156, 66 + i / cols * 88);
+        lv_obj_set_style_pad_all(b, 0, 0);
+        theme::fill(b, c);
+        char t[24];
+        seat_name(t, i);
+        const int x = cols > 1 ? 10 : 16;
+        lv_obj_align(theme::label(b, t, cols > 1 ? &lv_font_montserrat_18 : &lv_font_montserrat_24, on), LV_ALIGN_LEFT_MID, x, -12);
+        if (known) snprintf(t, sizeof t, "Player %d", i + 1);
+        else snprintf(t, sizeof t, cols > 1 ? "Guest" : "Guest, tap to choose");
+        lv_obj_align(theme::label(b, t, &lv_font_montserrat_14, on), LV_ALIGN_LEFT_MID, x, 17);
+        lv_obj_align(theme::label(b, LV_SYMBOL_RIGHT, &lv_font_montserrat_18, on), LV_ALIGN_RIGHT_MID, cols > 1 ? -8 : -14, 0);
+    }
+    lv_obj_align(theme::label(p, any && !s_who_new ? "Same as last game. Tap a seat to change it." : "Tap a seat to choose who sits there.", &lv_font_montserrat_14, theme::text_dim()), LV_ALIGN_BOTTOM_MID, 0, -26);
 }
 
 // The life total is picked: on to the teams, or what this board shows.
@@ -555,7 +640,7 @@ static void teams_cb(lv_event_t *e)
 // A player's box, in the team's color like the tiles.
 static void name_on(lv_obj_t *q, int player, lv_color_t c, const lv_font_t *f, int max_w)
 {
-    lv_obj_t *l = theme::label(q, session_game().player(player).name, f, theme::outline() && lv_obj_check_type(q, &lv_btn_class) ? theme::text() : theme::on(c));
+    lv_obj_t *l = theme::label(q, name_of(player), f, theme::outline() && lv_obj_check_type(q, &lv_btn_class) ? theme::text() : theme::on(c));
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
     lv_obj_set_size(l, LV_SIZE_CONTENT, lv_font_get_line_height(f));
     lv_obj_set_style_max_width(l, max_w, 0);
@@ -662,7 +747,7 @@ static void show_arch()
         lv_obj_t *b = theme::button(p, nullptr, w, 72, arch_cb, (void *)(intptr_t)(i + 1));
         lv_obj_set_pos(b, 8 + i % cols * 156, 72 + i / cols * 80);
         theme::fill(b, c);
-        lv_obj_center(theme::label(b, session_game().player(i).name, cols > 1 ? &lv_font_montserrat_18 : &lv_font_montserrat_20, theme::outline() ? theme::text() : theme::on(c)));
+        lv_obj_center(theme::label(b, name_of(i), cols > 1 ? &lv_font_montserrat_18 : &lv_font_montserrat_20, theme::outline() ? theme::text() : theme::on(c)));
         if (s_su.arch == i + 1) mark(b);
     }
     lv_obj_t *r = theme::button(p, "Pick at random", s_arch_done || is_custom(s_su) ? 304 : 148, 60, arch_cb, (void *)(intptr_t)-1);
@@ -1011,6 +1096,12 @@ void ui_start_link(const uint8_t *who, const uint8_t *colors, int count, int pla
     else view_page();
 }
 
+static void who_begin()
+{
+    s_who_on = s_who_new = false;
+    people::last_seats(s_who);
+}
+
 void ui_start_new(bool ask_mode)
 {
     s_link_done = s_host_done = s_mode_done = s_arch_done = nullptr;
@@ -1018,6 +1109,7 @@ void ui_start_new(bool ask_mode)
     s_mix = Setup();
     s_hits = session_game().state().cmd_dmg_hits_life;
     s_from_mode = true;
+    who_begin();
     s_ask_mode = ask_mode;
     if (ask_mode) show_mode();
     else to_players();
@@ -1026,6 +1118,7 @@ void ui_start_new(bool ask_mode)
 void ui_arch_open(void (*done)())
 {
     s_link_done = s_host_done = s_mode_done = nullptr;
+    s_who_on = false;
     s_arch_done = done;
     s_su = session_setup();
     s_players = session_game().num_players() < 3 ? 4 : session_game().num_players();
@@ -1050,11 +1143,14 @@ void ui_start_players(int players, const Setup &su)
     s_players = players;
     s_su = setup_for(su, players);
     s_from_mode = false;
-    show_view();
+    s_mode_done = nullptr;
+    who_begin();
+    after_players();
 }
 
 bool ui_start_is_open() { return s_page; }
 void ui_start_close()
 {
+    ui_people_close();
     if (s_page) { lv_obj_del(s_page); s_page = nullptr; }
 }

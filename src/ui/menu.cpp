@@ -26,7 +26,7 @@ static uint8_t   s_pending_players;
 // A titled box around one group of settings (user). Its controls go in the
 // object this returns; they have SECTION_W pixels.
 static constexpr int SECTION_PAD = 7, SECTION_W = 300 - 2 * (SECTION_PAD + 1);
-static lv_obj_t *section(lv_obj_t *page, const char *title)
+lv_obj_t *ui_section(lv_obj_t *page, const char *title)
 {
     lv_obj_t *box = lv_obj_create(page);
     theme::plain(box);
@@ -43,6 +43,8 @@ static lv_obj_t *section(lv_obj_t *page, const char *title)
     theme::label(box, title, &lv_font_montserrat_14, theme::text_dim());
     return box;
 }
+
+static lv_obj_t *section(lv_obj_t *page, const char *title) { return ui_section(page, title); }
 
 lv_obj_t *ui_row(lv_obj_t *parent, int h)
 {
@@ -321,13 +323,19 @@ static void players_cb(lv_event_t *e)
     ask("Start new game?", txt, 2);
 }
 
+static void go_on(void *what);
 static void confirm_cb(lv_event_t *e)
 {
     lv_obj_t *mbox = lv_event_get_current_target(e);
     bool yes = lv_msgbox_get_active_btn(mbox) == 0;
     uintptr_t what = (uintptr_t)lv_event_get_user_data(e);
     lv_msgbox_close(mbox);
-    if (!yes) return;
+    if (yes) go_on((void *)what);
+}
+
+static void go_on(void *user)
+{
+    const uintptr_t what = (uintptr_t)user;
     if (what == 0) { ui_start_new(); return; }
     if (what == 2) { ui_start_players(s_pending_players, session_setup()); return; }
     if (what == 3) { ui_end_game(); return; }
@@ -358,7 +366,8 @@ void ui_ask(const char *title, const char *text, lv_event_cb_t cb, void *user)
     static const char *btns[] = {"Yes", "Cancel", ""};
     msg_box(title, text, btns, cb, user);
 }
-static void ask(const char *title, const char *text, uintptr_t what) { ui_ask(title, text, confirm_cb, (void *)what); }
+// Who won the game that is about to go comes first: its answer goes on by itself.
+static void ask(const char *title, const char *text, uintptr_t what) { if (what == 3 && link_is_client() ? false : ui_people_before(go_on, (void *)what)) return; ui_ask(title, text, confirm_cb, (void *)what); }
 
 static void new_game_cb(lv_event_t *)
 {
@@ -670,7 +679,7 @@ static void build_turn_rows(lv_obj_t *page)
 #define SHOW_THEME_PICKER 1
 #endif
 
-static constexpr int TAB_SETTINGS_IDX = 5;   // checked against the tab enum below
+static constexpr int TAB_SETTINGS_IDX = 6;   // checked against the tab enum below
 
 static lv_coord_t device_scroll();
 static void       device_scroll_to(lv_coord_t y);
@@ -797,7 +806,8 @@ static void reset_open_cb(lv_event_t *)
         LV_SYMBOL_BULLET " All Settings and History\n"
         LV_SYMBOL_BULLET " Theme, Volume, Brightness\n"
         LV_SYMBOL_BULLET " Current Game\n"
-        LV_SYMBOL_BULLET " Player Name and Sync Table\n"
+        LV_SYMBOL_BULLET " Players, Names and Stats\n"
+        LV_SYMBOL_BULLET " Sync Table\n"
         LV_SYMBOL_BULLET " Wi-Fi Networks", &lv_font_montserrat_16, theme::text());
     lv_obj_set_width(t, lv_pct(100));
     lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
@@ -1113,10 +1123,10 @@ static void close_cb(lv_event_t *) { ui_sound_click(); ui_menu_close(); }
 
 // Two levels (user: menu too busy): Tools / Settings at the top, and a row of
 // sub-tabs (icon over a short name) for the open group at the bottom.
-enum { TAB_MANA, TAB_CALC, TAB_DICE, TAB_HISTORY, TAB_GAME, TAB_SETTINGS, TAB_SYNC, TAB_WIFI, TAB_UPDATE, NUM_MENU_TABS };
+enum { TAB_MANA, TAB_CALC, TAB_DICE, TAB_HISTORY, TAB_PEOPLE, TAB_GAME, TAB_SETTINGS, TAB_SYNC, TAB_WIFI, TAB_UPDATE, NUM_MENU_TABS };
 static_assert(TAB_SETTINGS == TAB_SETTINGS_IDX, "update TAB_SETTINGS_IDX");
-static const char *const TAB_ICONS[NUM_MENU_TABS] = {ICON_MANA, ICON_CALC, ICON_DICE, ICON_HISTORY, ICON_USERS, ICON_COG, ICON_SYNC, ICON_WIFI, ICON_DOWNLOAD};
-static const char *const TAB_NAMES[NUM_MENU_TABS] = {"Mana", "Calculator", "Dice", "History", "Game", "Device", "Sync", "Wi-Fi", "Update"};
+static const char *const TAB_ICONS[NUM_MENU_TABS] = {ICON_MANA, ICON_CALC, ICON_DICE, ICON_HISTORY, ICON_USER, ICON_USERS, ICON_COG, ICON_SYNC, ICON_WIFI, ICON_DOWNLOAD};
+static const char *const TAB_NAMES[NUM_MENU_TABS] = {"Mana", "Calculator", "Dice", "History", "Players", "Game", "Device", "Sync", "Wi-Fi", "Update"};
 enum { GROUP_TOOLS, GROUP_SETTINGS, NUM_GROUPS };
 static const char *const GROUP_NAMES[NUM_GROUPS] = {"Tools", "Settings"};
 static const char *const GROUP_ICONS[NUM_GROUPS] = {ICON_TOOLS, ICON_COG};
@@ -1207,7 +1217,7 @@ static void build_sub_row()
     for (int t = GROUP_FIRST[g]; t < GROUP_FIRST[g + 1]; t++) {
         bool on = t == s_tab;
         lv_obj_t *b = theme::button(s_sub_row, nullptr, 10, 48 - 2 * tb, sub_cb, (void *)(uintptr_t)t);
-        lv_obj_set_flex_grow(b, 1);
+        lv_obj_set_flex_grow(b, t == TAB_CALC ? 13 : 10);   // the longest name
         lv_obj_set_style_radius(b, 0, 0);
         lv_obj_set_style_pad_all(b, 2, 0);
         lv_obj_set_style_bg_color(b, on ? lv_color_mix(theme::accent(), theme::surface(), 90) : theme::bg(), 0);
@@ -1295,6 +1305,7 @@ static void build_tab(int t)
     case TAB_CALC:     ui_calc_build(p); break;
     case TAB_DICE:     ui_dice_build(p); break;
     case TAB_HISTORY:  build_history_tab(p); break;
+    case TAB_PEOPLE:   ui_people_build(p); break;
     case TAB_GAME:     build_game_tab(p); break;
     case TAB_SETTINGS: build_settings_tab(p); break;
     case TAB_SYNC:     ui_link_build_tab(p); break;   // link boards (user: own tab under Settings)
@@ -1410,6 +1421,7 @@ void ui_menu_close()
     reset_close();
     ui_link_close();
     ui_link_tab_gone();
+    ui_people_tab_gone();
     ui_wifi_close();
     ui_update_close();
     ui_update_tab_gone();

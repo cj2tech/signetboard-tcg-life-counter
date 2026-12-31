@@ -1,6 +1,7 @@
 // Linking boards: host / join logic. See link.h for the idea.
 #include "link.h"
 #include "wlan.h"
+#include "../game/people.h"
 #include "../game/session.h"
 #include "../game/storage.h"
 #include <string.h>
@@ -14,7 +15,7 @@ using namespace game;
 
 static constexpr uint16_t MAGIC   = 0x4B4C;   // "LK"
 static constexpr uint8_t  VERSION = 2;   // 2: channel in every packet
-enum : uint8_t { P_BEACON = 1, P_HELLO = 2, P_CMD = 3, P_COPY = 4, P_BYE = 5, P_PROBE = 6, P_MOVE = 7, P_PICK = 8, P_END = 9 };
+enum : uint8_t { P_BEACON = 1, P_HELLO = 2, P_CMD = 3, P_COPY = 4, P_BYE = 5, P_PROBE = 6, P_MOVE = 7, P_PICK = 8, P_END = 9, P_RESULT = 10 };
 
 #pragma pack(push, 1)
 struct Hdr {
@@ -31,6 +32,11 @@ struct Pick {           // host, while "who goes first" runs (older firmware ign
     uint32_t id;
     uint16_t at;        // ms since it began
     uint8_t  players, target, steps, by;
+};
+struct Result {         // any board: who won (older firmware ignores it)
+    Hdr      h;
+    uint32_t game_id;
+    uint8_t  winners;   // bit per player, 0 = a draw
 };
 struct Beacon {         // host, once a second
     Hdr      h;
@@ -145,6 +151,12 @@ static uint8_t  s_again = 0;              // copies still to repeat soon: a chan
 static LinkPick s_pick;
 static uint8_t  s_pick_asker = 0;
 static uint32_t s_pick_len = 0, s_last_pick = 0;   // host: how long to repeat it (0 = not running)
+
+// who won: repeated for a while
+static Result   s_result;
+static uint8_t  s_result_left = 0;
+static uint32_t s_last_result = 0;
+static constexpr uint32_t RESULT_MS = 250;
 
 // joined board
 static uint32_t s_host_id = 0, s_host_seen = 0, s_last_hello = 0, s_last_resend = 0;
@@ -479,21 +491,41 @@ static bool real_name(const char *n)
     return *n && strcasecmp(n, "Player") != 0;
 }
 
-// Host: players take the name of the board they are on. Others are
-// "Player N"; a name on more than one player gets numbers: "Mike 1", "Mike 2".
+// The player who has a board's name: the first one on it. On the host, you may
+// have picked another seat before hosting; the others find that one by its name.
+static int owner_of(int slot)
+{
+    const Seat &st = s_roster.slot[slot];
+    const Game &g = session_game();
+    const int n = g.num_players();
+    const uint8_t m = st.mask & (uint8_t)((1 << n) - 1);
+    if (slot == 0 && !link_is_client()) {
+        const int me = people::my_seat();
+        if (me >= 0 && (!m || m >> me & 1)) return me;
+    } else if (slot == 0 && real_name(st.name)) {
+        uint8_t others = 0;
+        for (int i = 1; i < LINK_MAX_BOARDS; i++) if (s_roster.slot[i].id) others |= s_roster.slot[i].mask;
+        for (int p = 0; p < n; p++) {
+            if (m ? !(m >> p & 1) : others >> p & 1) continue;
+            const char *nm = g.player(p).name;
+            const size_t k = strlen(st.name) < NAME_LEN - 3 ? strlen(st.name) : NAME_LEN - 3;
+            if (!strcmp(nm, st.name) || (!strncasecmp(nm, st.name, k) && nm[k] == ' ' && nm[k + 1] >= '1' && nm[k + 1] <= '8' && !nm[k + 2])) return p;
+        }
+    }
+    return m ? __builtin_ctz(m) : -1;
+}
+
+// Host: players take the name of the board they are on, or the one picked for
+// their seat before hosting. Others are "Player N"; a name on more than one player gets numbers: "Mike 1", "Mike 2".
 static void apply_names()
 {
     Game &g = session_game();
     int n = g.num_players();
     const char *base[MAX_PLAYERS];
-    for (int p = 0; p < n; p++) {
-        base[p] = nullptr;
-        // A board's name goes to its first player only; its other players keep "Player N".
-        for (int i = 0; i < LINK_MAX_BOARDS; i++) {
-            uint8_t m = s_roster.slot[i].mask;
-            if (s_roster.slot[i].id && m && (m & -m) == (1 << p) && real_name(s_roster.slot[i].name))
-                base[p] = s_roster.slot[i].name;
-        }
+    for (int p = 0; p < n; p++) base[p] = people::seat_name(p)[0] ? people::seat_name(p) : nullptr;
+    for (int i = 0; i < LINK_MAX_BOARDS; i++) {
+        const int p = s_roster.slot[i].id ? owner_of(i) : -1;
+        if (p >= 0) base[p] = real_name(s_roster.slot[i].name) ? s_roster.slot[i].name : nullptr;
     }
     bool changed = false;
     for (int p = 0; p < n; p++) {
@@ -546,8 +578,7 @@ static void send_beacon()
     b.start_life = g.state().start_life;
     b.seats_taken = seats_taken();
     b.boards = (uint8_t)link_boards();
-    if (real_name(session_settings().board_name)) copy_name(b.host_name, session_settings().board_name);
-    else snprintf(b.host_name, NAME_LEN, "Board 1");
+    copy_name(b.host_name, people::device_shown());
     for (int i = 0; i < g.num_players(); i++) {
         memcpy(b.names[i], g.player(i).name, NAME_LEN);
         b.names[i][NAME_LEN - 1] = 0;
@@ -654,6 +685,14 @@ static void host_cmd(const Cmd &p)
     bool rebuild = g.num_players() != before_players || g.state().format != before_fmt || g.state().best_of_3 != before_match || g.planechase() != before_planes || g.bounty_on() != before_bounty || g.archenemy() != before_schemes || g.state().game_id != before_id;
     s_events |= rebuild ? (LINK_EV_REBUILD | LINK_EV_STATE) : LINK_EV_STATE;
     if (p.kind == C_TURNS) s_events |= LINK_EV_REBUILD;
+}
+
+static void send_result()
+{
+    hdr(s_result.h, P_RESULT);
+    link_hw_send(&s_result, sizeof s_result);
+    s_last_result = now();
+    s_result_left--;
 }
 
 static void send_pick()
@@ -927,6 +966,7 @@ static void reset_all()
     s_found_n = 0;
     memset(&s_pick, 0, sizeof s_pick);
     s_pick_len = 0;
+    s_result_left = 0;
     memset(s_wifi_on, 0, sizeof s_wifi_on);
     memset(s_wifi_want, 0, sizeof s_wifi_want);
 }
@@ -1075,6 +1115,14 @@ void link_tick()
             continue;
         }
         if (h->code != s_code) continue;
+        if (h->type == P_RESULT) {
+            if (len < (int)sizeof(Result) || !s_roster.started) continue;
+            bool known = false;
+            for (const Seat &st : s_roster.slot) known |= st.id == h->from;
+            const Result r = *(const Result *)pkt;
+            if (known) people::record_from_link(r.game_id, r.winners);
+            continue;
+        }
         if (s_status == LinkStatus::Hosting) {
             if (h->type == P_HELLO && len >= (int)sizeof(Hello)) host_hello(*(const Hello *)pkt);
             else if (h->type == P_CMD && len >= (int)sizeof(Cmd)) host_cmd(*(const Cmd *)pkt);
@@ -1100,6 +1148,7 @@ void link_tick()
             }
         }
     }
+    if (s_result_left && !s_hopping && now() - s_last_result >= RESULT_MS) send_result();
     switch (s_status) {
     case LinkStatus::Hosting:   host_tick(); break;
     case LinkStatus::Searching: search_tick(); break;
@@ -1141,6 +1190,8 @@ bool link_board(int i, LinkBoard *out)
             out->want = s_roster.slot[k].want;
             out->mask = s_roster.slot[k].mask;
             out->number = (uint8_t)(k + 1);
+            out->id = s_roster.slot[k].id;
+            out->player = (int8_t)owner_of(k);
             copy_name(out->name, s_roster.slot[k].name);
             out->seated = s_roster.started;
             return true;
@@ -1241,6 +1292,16 @@ void link_share_pick(const LinkPick &p, uint32_t length_ms)
     if (s_status != LinkStatus::Hosting) return;
     s_pick_len = length_ms;
     if (s_radio) send_pick();
+}
+
+void link_share_result(uint8_t winners)
+{
+    if (!s_radio || (s_status != LinkStatus::Hosting && s_status != LinkStatus::Linked)) return;
+    s_result = Result{};
+    s_result.game_id = session_game().state().game_id;
+    s_result.winners = winners;
+    s_result_left = 10;
+    for (int i = 0; i < 3; i++) send_result();   // a new game may follow at once
 }
 
 int link_found_count() { return s_found_n; }

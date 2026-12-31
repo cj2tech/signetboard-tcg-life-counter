@@ -26,7 +26,7 @@ struct Settings {
     uint8_t  link_mask;      // LINK_W_MANUAL: the players picked
     uint8_t  link_off;       // 1: Sync switched off (radio never starts)
     uint8_t  focus;          // Single view: also show the other players' life totals (was reserved, 0)
-    char     board_name[12]; // shown to the table for this board's players ("" = "Player")
+    char     board_name[12]; // your name, on this board and to the table ("" = none)
 };
 
 // Settings::turns: bits 0-2 switches, bits 3-7 alert interval in minutes (0 = default).
@@ -115,6 +115,8 @@ void session_settings_dirty();   // settings changed by the link layer (saved, n
 void session_match_from(game::MatchStep step, uint8_t arg, uint8_t origin);
 void session_load_copy(const game::State &st, const game::History &h, const uint8_t *origins);
 
+void session_set_player_name(int player, const char *name);   // in the game that is on
+void session_save_soon();            // something kept elsewhere changed (game/people.cpp)
 void session_tick();                 // call often; saves ~1.5 s after the last change
 void session_save_now();
 void session_factory_reset();        // erases everything saved and restarts the board

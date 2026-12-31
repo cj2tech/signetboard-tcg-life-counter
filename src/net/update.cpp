@@ -11,6 +11,7 @@
 #include "update.h"
 #include "link.h"
 #include "wlan.h"
+#include "../game/people.h"
 #include "../game/session.h"
 #include "../game/storage.h"
 #include "../version.h"
@@ -455,9 +456,7 @@ void share_start()
 {
     if (s_want != Want::None || installing()) return;
     snprintf(s_code, sizeof s_code, "%04u", (unsigned)(storage_random() % 10000));
-    const char *n = session_settings().board_name;
-    if (n[0]) snprintf(s_name, sizeof s_name, "%s", n);
-    else snprintf(s_name, sizeof s_name, "Board %u", (unsigned)(10 + link_hw_id() % 90));
+    snprintf(s_name, sizeof s_name, "%s", people::device_shown());
     s_share = ShareStatus::Waiting;
     s_want = Want::Share;
 }

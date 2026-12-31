@@ -27,10 +27,10 @@ To link boards in the middle of a game, choose **Host this game** instead. It ke
 
 You can change this later in **Settings > Sync**.
 
-### Player name
+### Names
 
-Type a name in **Settings > Sync** to show it on every linked board, for the first player
-on yours.
+Set **Your name** in [**Tools > Players**](Tools#players) to show it on every linked board, for the first
+player on yours. **Device name** is what others see when they look for your game.
 
 ## During the game
 

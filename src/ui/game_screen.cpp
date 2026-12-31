@@ -2434,6 +2434,7 @@ static void tick_cb(lv_timer_t *)
     out_tick(now);
     match_tick();
     ui_kingdom_tick();
+    ui_people_tick();
     ui_player_panel_tick();
     ui_planes_tick();
     for (int i = 0; i < s_tile_count; i++) {

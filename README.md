@@ -33,6 +33,7 @@ to eight boards into one game.
 - **Archenemy**, one player against the rest or a Supervillain Rumble, with the text of 102 schemes and a list of the ongoing ones
 - **Custom** games that mix the options of every mode
 - **Dungeons** with a map of each room
+- **Saved players with stats:** wins, losses and draws, and how you do against each of them, with no SD card
 - **Undo and full history** for every change
 - **Turn tracker** with a timer and an optional time alert
 - **Tools:** 3D dice and coins, planar die, calculator, floating mana, and "who goes first?"
@@ -41,7 +42,7 @@ to eight boards into one game.
 - **Updates** from GitHub over Wi-Fi, or straight from another board
 - **Battery level** with low-battery warnings
 - **Auto dim, auto lock and sleep** to save the battery, with an optional power button
-- Games and settings are saved and survive a restart
+- Games, players and settings are saved and survive a restart
 
 ![Dice, floating mana, calculator, dungeons, history and linked boards](docs/images/features.png)
 

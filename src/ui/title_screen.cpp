@@ -64,11 +64,14 @@ static void confirm_cb(lv_event_t *e)
     if (yes) start(life);
 }
 
+static void start_go(void *life) { start((int)(intptr_t)life); }
+
 static void start_cb(lv_event_t *e)
 {
     int life = (int)(intptr_t)lv_event_get_user_data(e);
     ui_sound_click();
     if (!ui_game_in_progress()) { start(life); return; }
+    if (ui_people_before(start_go, (void *)(intptr_t)life)) return;      // who won it?
     ui_ask("Start new game?", "The current game is lost.", confirm_cb, (void *)(intptr_t)life);
 }
 

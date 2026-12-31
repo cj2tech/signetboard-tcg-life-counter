@@ -3,6 +3,7 @@
 // game each board only shows the roles of its own players (net/link.h).
 #include "ui.h"
 #include "theme.h"
+#include "../game/people.h"
 #include "../game/session.h"
 #include "../net/link.h"
 #include <stdio.h>
@@ -258,6 +259,9 @@ static void page_end(Reign won)
         {"The King wins!", Role::King, Role::King}, {"The King and Knight win!", Role::King, Role::Knight},
         {"The Bandits win!", Role::Bandit, Role::Bandit}, {"The Assassin wins!", Role::Assassin, Role::Assassin}};
     const auto &w = W[(int)won - (int)Reign::King];
+    uint8_t winners = 0;
+    for (int i = 0; i < g.num_players(); i++) if (g.role(i) == w.icon || g.role(i) == w.also) winners |= (uint8_t)(1 << i);
+    if (people::any_saved()) people::record(winners);
     lv_obj_t *o = sheet(-1);
     text(o, 14, 300, ui_role_icon(w.icon), &font_role_72, ui_role_color(w.icon));
     text(o, 98, 306, w.t, &lv_font_montserrat_24, theme::text());

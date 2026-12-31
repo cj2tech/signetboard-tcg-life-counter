@@ -1,5 +1,6 @@
-Added: Update errors now say what went wrong, with a code (U1 to U13) that the wiki explains
-Added: Start over button, to download an update again from 0%
-Fixed: Updates from GitHub continue where they stopped after a lost connection, instead of failing
-Fixed: Losing Wi-Fi during an update no longer hides the error behind the "No Wi-Fi" page
-Fixed: Linking no longer takes Wi-Fi away during an update from GitHub
+Added: Players tab in Tools: save the people you play with, with wins, losses and draws [[Tools#Players]]
+Added: Who's playing? in a new game, to pick saved players for the seats [[Playing a Game#Starting a game]]
+Added: Who won? when a game ends, saved to everyone's stats [[Playing a Game#Who won?]]
+Added: People who set a name on their own board are added when you link, with a sync icon [[Tools#Players with their own board]]
+Added: Device name, shown to others when you host a game [[Linking Boards#Names]]
+Changed: Player name moved from Settings > Sync to Tools > Players [[Tools#Your profile]]
