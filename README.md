@@ -44,9 +44,7 @@ to eight boards into one game.
 - **Auto dim, auto lock and sleep** to save the battery, with an optional power button
 - Games, players and settings are saved and survive a restart
 
-![Dice, floating mana, calculator, dungeons, history, saved players, counters and linked boards](docs/images/features.png)
-
-![The eight game modes](docs/images/game-modes.png)
+![Dice, floating mana, calculator, dungeons, history and linked boards](docs/images/features.png)
 
 ![All nineteen themes](docs/images/themes.png)
 
