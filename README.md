@@ -50,6 +50,8 @@ to eight boards into one game.
 
 ![All nineteen themes](docs/images/themes.png)
 
+![Linking boards, one game on every board, and updating from GitHub or another board](docs/images/linking-and-updates.png)
+
 The [wiki](https://github.com/cj2tech/signetboard-tcg-life-counter/wiki) explains how to set it up
 and use it, with pictures. [How to use it](docs/how-to-use.md) is a short version, and the
 [releases page](https://github.com/cj2tech/signetboard-tcg-life-counter/releases) lists what changed.
