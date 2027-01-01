@@ -100,6 +100,7 @@ static lv_obj_t *s_menu_btn;     // for the battery badge
 static lv_obj_t *s_base;         // horizontal solo view: the turned box everything is in, else nullptr
 static lv_obj_t *s_strip;        // in there: covers the bar, to draw it again
 lv_obj_t *ui_game_base() { return s_base; }
+lv_obj_t *ui_menu_button() { return s_menu_btn; }
 lv_point_t ui_menu_button_pos()
 {
     if (!s_menu_btn) return {-100, -100};
@@ -1364,8 +1365,15 @@ static void undo_cb(lv_event_t *)
 
 static void menu_cb(lv_event_t *)
 {
+    if (ui_quick_is_open()) return;      // the end of a hold, not a tap
     ui_sound_click();
     ui_menu_open();
+}
+
+lv_point_t ui_game_point(lv_point_t p)
+{
+    if (!s_base) return p;
+    return solo_rot() == 90 ? lv_point_t{p.y, (lv_coord_t)(SCR_W - 1 - p.x)} : lv_point_t{(lv_coord_t)(SCR_H - 1 - p.y), p.x};
 }
 
 static lv_obj_t *round_btn(lv_obj_t *scr, lv_point_t at, int d, const char *icon, lv_event_cb_t cb)
@@ -1577,6 +1585,7 @@ static void build_center(lv_obj_t *scr, lv_point_t menu, lv_point_t undo)
     lv_obj_set_style_bg_img_recolor(mb, lv_color_white(), LV_STATE_PRESSED);
     lv_obj_set_style_bg_img_recolor_opa(mb, 70, LV_STATE_PRESSED);
     lv_obj_add_event_cb(mb, menu_cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(mb, [](lv_event_t *) { ui_sound_click(); ui_quick_open(); }, LV_EVENT_LONG_PRESSED, nullptr);
     s_menu_btn = mb;
 }
 
@@ -2575,6 +2584,7 @@ void ui_rebuild()
 {
     s_pop = s_pop_old = nullptr;     // deleted with the tiles
     lv_obj_t *scr = lv_scr_act();
+    ui_quick_close();
     pick_hide();
     steal_end();     // players may have changed
     match_close();   // asked again on the next tick
@@ -2702,7 +2712,7 @@ static void pick_tap_cb(lv_event_t *)
     if (!s_pick_done) return;        // only once it has stopped
     lv_point_t p;
     lv_indev_get_point(lv_indev_get_act(), &p);
-    if (s_base) p = solo_rot() == 90 ? lv_point_t{p.y, (lv_coord_t)(SCR_W - 1 - p.x)} : lv_point_t{(lv_coord_t)(SCR_H - 1 - p.y), p.x};
+    p = ui_game_point(p);
     const bool banner = _lv_area_is_point_on(&s_pick_banner->coords, &p, 0);
     const bool menu = !banner && _lv_area_is_point_on(&s_avoid[0], &p, 0);
     const bool undo = !banner && undo_shown() && _lv_area_is_point_on(&s_avoid[1], &p, 0);

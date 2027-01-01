@@ -1056,9 +1056,11 @@ static void build_lock_rows(lv_obj_t *tab)
     lock_dropdown(tab, "Sleep after lock", "15 min\n30 min\n45 min\n1 hour\n2 hours\nNever", sel, 100, lock_time_cb);
 }
 
+static const MenuOutline OUTLINE_CHOICES[] = {MenuOutline::Auto, MenuOutline::Both, MenuOutline::Wifi, MenuOutline::Sync, MenuOutline::Off};
+
 static void outline_cb(lv_event_t *e)
 {
-    session_set_outline((MenuOutline)lv_dropdown_get_selected(lv_event_get_target(e)));
+    session_set_outline(OUTLINE_CHOICES[lv_dropdown_get_selected(lv_event_get_target(e))]);
     ui_net_picture_refresh();
 }
 
@@ -1087,7 +1089,9 @@ static void build_settings_tab(lv_obj_t *tab)
     lv_obj_set_style_bg_opa(ol, LV_OPA_COVER, 0);
     theme::trim(ol);
     theme::no_gloss(ol);
-    lv_obj_t *od = lock_dropdown(ol, "Outline", "Wi-Fi + Sync\nWi-Fi\nSync\nOff", (int)session_outline(), 150, outline_cb);
+    int out = 0;
+    while (OUTLINE_CHOICES[out] != session_outline()) out++;
+    lv_obj_t *od = lock_dropdown(ol, "Outline", "Auto\nWi-Fi + Sync\nWi-Fi\nSync\nOff", out, 150, outline_cb);
     lv_obj_set_style_bg_color(od, theme::bg(), 0);      // stands out from the gray
     ui_net_picture(ol);
     ui_switch_row(tab, "Banner", session_status_on(STATUS_BANNER), status_cb, STATUS_BANNER);
@@ -1155,7 +1159,7 @@ static void close_cb(lv_event_t *) { ui_sound_click(); ui_menu_close(); }
 // sub-tabs (icon over a short name) for the open group at the bottom.
 enum { TAB_MANA, TAB_CALC, TAB_DICE, TAB_HISTORY, TAB_PEOPLE, TAB_GAME, TAB_SETTINGS, TAB_SYNC, TAB_WIFI, TAB_UPDATE, NUM_MENU_TABS };
 static_assert(TAB_SETTINGS == TAB_SETTINGS_IDX, "update TAB_SETTINGS_IDX");
-static const char *const TAB_ICONS[NUM_MENU_TABS] = {ICON_MANA, ICON_CALC, ICON_DICE, ICON_HISTORY, ICON_USER, ICON_USERS, ICON_COG, ICON_SYNC, ICON_WIFI, ICON_DOWNLOAD};
+static const char *const TAB_ICONS[NUM_MENU_TABS] = {ICON_MANA, ICON_CALC, ICON_DICE, ICON_HISTORY, ICON_USER, ICON_GAME, ICON_COG, ICON_SYNC, ICON_WIFI, ICON_DOWNLOAD};
 static const char *const TAB_NAMES[NUM_MENU_TABS] = {"Mana", "Calculator", "Dice", "History", "Players", "Game", "Device", "Sync", "Wi-Fi", "Update"};
 enum { GROUP_TOOLS, GROUP_SETTINGS, NUM_GROUPS };
 static const char *const GROUP_NAMES[NUM_GROUPS] = {"Tools", "Settings"};
@@ -1432,7 +1436,7 @@ void ui_menu_open(int start_tab)
         s_pages[i] = tab_page(s_tv, TAB_NAMES[i]);
         s_built[i] = false;
     }
-    show_tab(start_tab > 0 && start_tab < NUM_MENU_TABS ? start_tab : s_last_tab[GROUP_TOOLS]);
+    show_tab(start_tab >= 0 && start_tab < NUM_MENU_TABS ? start_tab : s_last_tab[GROUP_TOOLS]);
     ui_menu_cover();
     ui_title_hide(true);
     s_bat_timer = lv_timer_create(bat_timer_cb, 2000, nullptr);
@@ -1448,6 +1452,8 @@ static void device_scroll_to(lv_coord_t y)
     lv_obj_scroll_to_y(s_pages[TAB_SETTINGS], y, LV_ANIM_OFF);
 }
 
+const char *ui_menu_tab_name(int tab) { return TAB_NAMES[tab]; }
+const char *ui_menu_tab_icon(int tab) { return TAB_ICONS[tab]; }
 bool ui_menu_is_open() { return s_menu != nullptr; }
 
 void ui_menu_close()

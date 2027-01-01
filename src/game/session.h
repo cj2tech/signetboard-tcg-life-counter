@@ -78,7 +78,8 @@ SoloTurn session_solo_turn();
 void session_set_solo_turn(SoloTurn t);
 
 // What the game screen shows about Wi-Fi and sync (ui/net_status.cpp). Also saved apart from Settings.
-enum class MenuOutline : uint8_t { Both, Wifi, Sync, Off };   // Both = default: a half each
+// Auto = default: a half each, or all of it for the one that is on.
+enum class MenuOutline : uint8_t { Auto, Wifi, Sync, Off, Both };   // saved: until v01.39.02, 0 was Both
 struct StatusSettings {
     uint8_t outline;     // a MenuOutline
     uint8_t off;         // STATUS_* switched off; 0 = all on (default)

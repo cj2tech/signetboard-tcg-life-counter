@@ -53,9 +53,14 @@ player on yours. **Device name** is what others see when they look for your game
 ## Wi-Fi and sync status
 
 The outline around the menu button shows both: the **left half is Wi-Fi**, the **right half is
-sync**. Under **Wireless indicators** in **Settings > Device** you can pick
-**Wi-Fi + Sync** (default), **Wi-Fi**, **Sync** or **Off**. With only one picked, the whole
-outline shows it.
+sync**. With only one of them on, the whole outline shows that one.
+
+Under **Wireless indicators** in **Settings > Device** you can pick what it shows:
+
+- **Auto** (default): as above.
+- **Wi-Fi + Sync**: always a half each.
+- **Wi-Fi** or **Sync**: the whole outline shows only that one.
+- **Off**: no outline.
 
 | Color | Wi-Fi | Sync |
 |---|---|---|

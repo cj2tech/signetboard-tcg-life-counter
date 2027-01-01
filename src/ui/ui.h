@@ -25,7 +25,9 @@ void ui_player_panel_refresh();        // no-op if closed
 void ui_player_panel_close();
 void ui_player_panel_tick();           // its "Hold to see your role"
 void ui_apply_theme();                 // Settings::theme -> colors + LVGL theme (then ui_rebuild)
-void ui_menu_open(int tab = 0);         // tab: index of the tab to show
+void ui_menu_open(int tab = -1);        // tab: index of the tab to show, -1 = the last used tool
+const char *ui_menu_tab_name(int tab);
+const char *ui_menu_tab_icon(int tab);   // for font_icons_24
 void ui_menu_close();
 void ui_menu_cover();                  // after a rebuild: no drawing of the game under the open menu (or plane page)
 void ui_menu_uncover();                // the plane page closed
@@ -187,6 +189,12 @@ void ui_start_close();
 const lv_img_dsc_t *ui_menu_die();    // its picture (menu_die.cpp)
 void ui_die_colors(uint32_t c[5]);    // the theme's dice: body, face, edge, ink, bottom of a fade (tools.cpp)
 lv_point_t ui_menu_button_pos();
+lv_obj_t *ui_menu_button();
+lv_point_t ui_game_point(lv_point_t p);   // a touch, in ui_game_base() if the game screen is turned
+// Hold the menu button: icons around it to slide to (quick_menu.cpp)
+void ui_quick_open();
+void ui_quick_close();                // opens nothing
+bool ui_quick_is_open();
 // Wi-Fi and sync on the game screen (net_status.cpp)
 void ui_net_build(lv_obj_t *scr, lv_point_t menu);   // the outline around the menu button
 lv_obj_t *ui_net_outline();       // nullptr without one

@@ -34,7 +34,8 @@ picks who goes first.
 - **Tap a counter** on a tile to change just that one: a box with - and + opens on the
   tile. It closes after 4 seconds, or when you tap beside it. For commander damage,
   pick the opponent first.
-- The **D20 menu button** between the tiles opens the menu. After a change, an
+- The **D20 menu button** between the tiles opens the menu. **Hold** it for the
+  quick menu: slide to an icon and lift to open that page. After a change, an
   orange **undo** button appears near it with a countdown.
 - A player at 0 life, 10 poison (15 or 20 for a team), or 21 commander damage from one opponent is
   out, and a skull replaces the life total. Undo or + brings them back.
@@ -281,8 +282,8 @@ Boards talk to each other directly, so no Wi-Fi network is needed.
    also asks how they sit around that board.
 3. Press **Start game** on the host.
 
-The outline around the menu button shows Wi-Fi (left half) and sync (right half): green is
-connected, white is connecting, orange is lost, red needs you, gray is paused. A banner and a
+The outline around the menu button shows Wi-Fi (left half) and sync (right half), or all of it
+shows the one that is on. Green is connected, white is connecting, orange is lost, red needs you, gray is paused. A banner and a
 sound tell you when it changes. Players whose board drops out turn gray, and their name says
 **Reconnecting...**, **Disconnected** or **Left**.
 

@@ -1009,7 +1009,7 @@ static void link_timer_cb(lv_timer_t *)
     if (pick) ui_pick_from_link();
     versions_tick();
     ui_away_tick();
-    ui_net_tick(s_root || ui_menu_is_open() || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open() || ui_match_is_open()
+    ui_net_tick(s_root || ui_quick_is_open() || ui_menu_is_open() || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open() || ui_match_is_open()
                 || ui_people_asks() || ui_planes_is_open() || ui_kingdom_is_open());   // would cover the pick's banner
 }
 

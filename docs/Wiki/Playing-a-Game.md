@@ -61,9 +61,21 @@ The board remembers the seating for each number of players. To change it during 
 | Tap a **counter** | [Change just that one](#changing-a-counter), right on the tile |
 | Tap a player's **name** | Open their [player panel](Player-Panel) |
 | Tap the **D20 menu button** between the tiles | Open [[Tools]] and [[Settings]] |
+| **Hold** the menu button, slide to an icon and lift | Go straight to that page, with the [quick menu](#quick-menu) |
 
 Every tile is turned to face its player. Poison, commander damage and other counters show
 as small badges on the tile. A crown next to the name marks the monarch.
+
+## Quick menu
+
+![The quick menu, with the name of each icon](images/quick-menu.png)
+
+Hold the **D20 menu button** until the icons appear. Without lifting your finger, slide to an
+icon (its name shows above), then lift to open that page. To cancel, slide back to the menu
+button and lift.
+
+When the menu button is at the edge of the screen, like in Solo view, the icons are in a half
+circle instead. Wi-Fi and Update are only in the normal menu.
 
 ## Changing a counter
 

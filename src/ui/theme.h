@@ -54,7 +54,8 @@ LV_FONT_DECLARE(font_bold_19);   // Montserrat Bold, ASCII: warnings
 #define ICON_DOWNLOAD "\xEF\x80\x99"  // Settings > Update (24 px only)
 #define ICON_LOCK     "\xEF\x80\xA3"   // network with a password
 #define ICON_TOOLS    "\xEF\x9F\x99"   // wrench + screwdriver (menu Tools group)
-#define ICON_USERS    "\xEF\x83\x80"   // game: players, format (menu tab)
+#define ICON_USERS    "\xEF\x83\x80"   // players
+#define ICON_GAME     "\xEF\x84\x9B"   // controller: Settings > Game (24 px only)
 #define ICON_KING     "\xEF\x90\xBF"   // chess king. These five: font_role_14, 24 and 72 only
 #define ICON_KNIGHT   "\xEF\x91\x81"   // chess knight
 #define ICON_BANDIT   "\xEF\x9B\xBA"   // mask

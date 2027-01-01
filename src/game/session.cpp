@@ -68,7 +68,7 @@ void session_init()
     if (!storage_load("dim", &s_dim, sizeof(s_dim))) s_dim = {};
     if (!storage_load("lock", &s_lock, sizeof(s_lock))) s_lock = {};
     if (!storage_load("solo", &s_solo, sizeof(s_solo)) || s_solo > (uint8_t)SoloTurn::Right) s_solo = 0;
-    if (!storage_load("status", &s_status, sizeof(s_status)) || s_status.outline > (uint8_t)MenuOutline::Off) s_status = {};
+    if (!storage_load("status", &s_status, sizeof(s_status)) || s_status.outline > (uint8_t)MenuOutline::Both) s_status = {};
     if (!storage_load("news", &s_news, sizeof(s_news))) s_news = {};
     s_news.shown[8] = s_news.skip[8] = 0;
     if (!storage_load("planes", &s_plane_sets, 1) || !(s_plane_sets & PLANE_SETS_ALL)) s_plane_sets = PLANE_SETS_ALL;

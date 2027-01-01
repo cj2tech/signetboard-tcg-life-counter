@@ -1,6 +1,6 @@
 // What the game screen shows about Wi-Fi and sync (linked boards):
 // - the outline around the menu button: its left half is Wi-Fi, its right half sync,
-//   or one of them on both sides (session_outline)
+//   or one of them on both sides (session_outline; Auto: while the other one is off)
 // - a banner at the top for a few seconds when something changes
 // Gray players are in game_screen.cpp (ui_away_tick).
 #include "ui.h"
@@ -103,11 +103,11 @@ static void as_img(lv_img_dsc_t &img, const uint8_t *px)
 }
 
 // Connecting: a light swings between the two points.
-static lv_color_t step_color(Look l, int i, uint32_t ms)
+static lv_color_t step_color(Look l, int i, uint32_t now)
 {
     const lv_color_t c = look_color(l);
     if (l != L_BUSY) return c;
-    const float at = 0.5f - 0.5f * cosf(2 * (float)M_PI * (ms % SWING_MS) / SWING_MS);
+    const float at = 0.5f - 0.5f * cosf(2 * (float)M_PI * (now % SWING_MS) / SWING_MS);
     const float k = 1.35f * (1 - fabsf((i + 0.5f) / STEPS - at) / 0.34f);
     return lv_color_mix(c, lv_color_hex(0x39424F), (uint8_t)(255 * LV_CLAMP(0.0f, k, 1.0f)));
 }
@@ -118,6 +118,19 @@ static void half_set(Half &h, Look l, uint32_t now)
     memcpy(h.from, h.now, sizeof h.from);
     h.look = l;
     h.since = now;
+}
+
+// What a side shows, 0 = left, 1 = right. True = sync, false = Wi-Fi.
+static Look s_wifi, s_sync;                  // now
+static bool side_sync(int side)
+{
+    switch (session_outline()) {
+    case MenuOutline::Wifi: return false;
+    case MenuOutline::Sync: return true;
+    case MenuOutline::Auto: if ((s_wifi == L_OFF) != (s_sync == L_OFF)) return s_wifi == L_OFF; break;
+    default: break;
+    }
+    return side;
 }
 
 static bool half_tick(Half &h, uint32_t now)     // true: it looks different
@@ -131,7 +144,7 @@ static bool half_tick(Half &h, uint32_t now)     // true: it looks different
         Step s;
         if (h.look == L_OFF) s = {f.c, (uint8_t)(f.a * (255 - k) / 255)};
         else {
-            s.c = step_color(h.look, i, ms);
+            s.c = step_color(h.look, i, now);
             if (f.a) s.c = lv_color_mix(s.c, f.c, k);
             s.a = (uint8_t)(f.a + (255 - f.a) * k / 255);
         }
@@ -165,13 +178,8 @@ static void outline_tick(uint32_t now)
     static uint32_t last;
     if (!s_px || now - last < FRAME_MS) return;
     last = now;
-    bool changed = half_tick(s_half[0], now);
-    if (session_outline() == MenuOutline::Both) changed |= half_tick(s_half[1], now);
-    else {                                      // one of them: the same on both sides
-        changed |= memcmp(s_half[1].now, s_half[0].now, sizeof s_half[0].now) != 0;
-        s_half[1] = s_half[0];
-    }
-    if (!changed) return;
+    const bool a = half_tick(s_half[0], now), b = half_tick(s_half[1], now);
+    if (!a && !b) return;
     draw(s_px, s_half[0].now, s_half[1].now);
     lv_img_cache_invalidate_src(&s_img);
     if (!s_outline) return;
@@ -184,18 +192,71 @@ static uint8_t     *s_pic_px;
 static lv_img_dsc_t s_pic_img;
 static lv_obj_t    *s_pic, *s_pic_line[2], *s_pic_name[2];
 
+static lv_obj_t    *s_pic_text;
+static uint32_t     s_pic_at;                // Auto: its animation started
+
+static void pic_name(int side, bool sync)
+{
+    const char *const t = sync ? LV_SYMBOL_REFRESH "  Sync" : LV_SYMBOL_WIFI "  Wi-Fi";
+    if (strcmp(lv_label_get_text(s_pic_name[side]), t)) lv_label_set_text(s_pic_name[side], t);
+}
+
+static void pic_draw(uint8_t left, uint8_t right)
+{
+    Step s[2][STEPS];
+    for (int i = 0; i < STEPS; i++) { s[0][i] = {look_color(L_GOOD), left}; s[1][i] = {look_color(L_GOOD), right}; }
+    draw(s_pic_px, s[0], s[1]);
+    lv_img_cache_invalidate_src(&s_pic_img);
+    lv_obj_invalidate(s_pic);
+}
+
+// Auto, by example: only Wi-Fi is on, then both, then only sync. A side that changes fades out and in.
+static void pic_tick(uint32_t now)
+{
+    static constexpr uint32_t CASE_MS = 3000;
+    static const struct { bool sync[2]; const char *text; } CASES[3] = {
+        {{false, false}, "Only Wi-Fi is on"}, {{false, true}, "Both are on"}, {{true, true}, "Only sync is on"}};
+    static uint32_t last;
+    if (!s_pic || session_outline() != MenuOutline::Auto || now - last < FRAME_MS) return;
+    last = now;
+    const uint32_t ms = (now - s_pic_at) % CASE_MS;
+    const int at = (now - s_pic_at) / CASE_MS % 3, before = (at + 2) % 3;
+    if (ms > 2 * FADE_MS + 2 * FRAME_MS) return;         // it just stands there
+    const bool out = ms < FADE_MS;
+    const uint8_t k = out ? 255 - ease(ms) : ease(ms - FADE_MS);
+    uint8_t opa[2];
+    for (int i = 0; i < 2; i++) {
+        opa[i] = CASES[at].sync[i] == CASES[before].sync[i] ? 255 : k;
+        pic_name(i, CASES[out ? before : at].sync[i]);
+        lv_obj_set_style_text_opa(s_pic_name[i], opa[i], 0);
+        lv_obj_set_style_bg_opa(s_pic_line[i], opa[i], 0);
+    }
+    pic_draw(opa[0], opa[1]);
+    lv_label_set_text_static(s_pic_text, CASES[out ? before : at].text);
+    lv_obj_set_style_text_opa(s_pic_text, k, 0);
+}
+
+static void show(lv_obj_t *o, bool on)
+{
+    if (on) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+}
+
 void ui_net_picture_refresh()
 {
     if (!s_pic) return;
     const MenuOutline o = session_outline();
     for (int i = 0; i < 2; i++) {
-        const bool sync = o == MenuOutline::Sync || (o == MenuOutline::Both && i);      // one of them: on both sides
-        lv_label_set_text(s_pic_name[i], sync ? LV_SYMBOL_REFRESH "  Sync" : LV_SYMBOL_WIFI "  Wi-Fi");
-        if (o == MenuOutline::Off) { lv_obj_add_flag(s_pic_name[i], LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(s_pic_line[i], LV_OBJ_FLAG_HIDDEN); }
-        else { lv_obj_clear_flag(s_pic_name[i], LV_OBJ_FLAG_HIDDEN); lv_obj_clear_flag(s_pic_line[i], LV_OBJ_FLAG_HIDDEN); }
+        pic_name(i, o == MenuOutline::Sync || (o == MenuOutline::Both && i));      // one of them: on both sides
+        lv_obj_set_style_text_opa(s_pic_name[i], LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_opa(s_pic_line[i], LV_OPA_COVER, 0);
+        show(s_pic_name[i], o != MenuOutline::Off);
+        show(s_pic_line[i], o != MenuOutline::Off);
     }
-    if (o == MenuOutline::Off) lv_obj_add_flag(s_pic, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_clear_flag(s_pic, LV_OBJ_FLAG_HIDDEN);
+    pic_draw(255, 255);
+    show(s_pic, o != MenuOutline::Off);
+    show(s_pic_text, o == MenuOutline::Auto);
+    s_pic_at = lv_tick_get() - FADE_MS;              // fades in with the first case
 }
 
 void ui_net_picture(lv_obj_t *parent)
@@ -207,9 +268,6 @@ void ui_net_picture(lv_obj_t *parent)
     if (!s_pic_px) {
         s_pic_px = big_alloc(OW * OH * LV_IMG_PX_SIZE_ALPHA_BYTE);
         if (!s_pic_px) return;
-        Step s[STEPS];
-        for (Step &k : s) k = {look_color(L_GOOD), 255};
-        draw(s_pic_px, s, s);
         as_img(s_pic_img, s_pic_px);
     }
     lv_obj_t *o = s_pic = lv_img_create(box);
@@ -225,12 +283,14 @@ void ui_net_picture(lv_obj_t *parent)
         theme::plain(o);
         lv_obj_set_size(o, 24, 2);
         lv_obj_set_style_bg_color(o, theme::text_dim(), 0);
-        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
         lv_obj_align(o, LV_ALIGN_CENTER, side * (OW / 2 + 4 + 12), 0);
         o = s_pic_name[i] = theme::label(box, "", &lv_font_montserrat_16, theme::text());
         lv_obj_align(o, i ? LV_ALIGN_LEFT_MID : LV_ALIGN_RIGHT_MID, lv_pct(side * 50), 0);
         lv_obj_set_style_translate_x(o, side * (OW / 2 + 34), 0);
     }
+    s_pic_text = theme::label(parent, "", &lv_font_montserrat_14, theme::text_dim());
+    lv_obj_set_width(s_pic_text, lv_pct(100));
+    lv_obj_set_style_text_align(s_pic_text, LV_TEXT_ALIGN_CENTER, 0);
     ui_net_picture_refresh();
 }
 
@@ -516,13 +576,11 @@ void ui_net_tick(bool covered)
     static Look wifi_told = L_OFF;
     const Look w = wifi_look(now);
     const Look y = sync_look();
-    switch (session_outline()) {
-    case MenuOutline::Both: half_set(s_half[0], w, now); half_set(s_half[1], y, now); break;
-    case MenuOutline::Wifi: half_set(s_half[0], w, now); break;
-    case MenuOutline::Sync: half_set(s_half[0], y, now); break;
-    case MenuOutline::Off:  half_set(s_half[0], L_OFF, now); break;
-    }
+    s_wifi = w;
+    s_sync = y;
+    for (int i = 0; i < 2; i++) half_set(s_half[i], session_outline() == MenuOutline::Off ? L_OFF : side_sync(i) ? y : w, now);
     outline_tick(now);
+    pic_tick(now);
 
     static lv_obj_t *base;                   // the turned game screen takes its banner along
     if (base != ui_game_base()) {
