@@ -41,6 +41,23 @@ constexpr int     LINK_MAX_BOARDS = 8;   // host included
 // or keep players picked on it (changing the view or "This device is").
 enum : uint8_t { LINK_W_AUTO = 0, LINK_W_CENTER = 1, LINK_W_MANUAL = 2 };
 
+// Firmware versions: every board tells the table its own, and the host tells
+// boards that look for a game. Versions that link fine are not shown anywhere;
+// this is for telling people why boards can't link, and which one to update.
+// Up to 01.39.00 boards kept quiet about it.
+struct LinkVersion {
+    bool     no;              // it can't link with this board
+    int8_t   cmp;             // 1 newer than this board's, 0 the same, -1 older
+    char     text[12];        // "01.39.00", "" = not known
+};
+
+// A board that asked the host for a seat but can't link.
+struct LinkRefused {
+    LinkVersion version;
+    uint32_t    id;
+    char        name[game::NAME_LEN];   // its board's name ("" = none)
+};
+
 // A board in the game, for the host page.
 struct LinkBoard {
     bool    self;             // this board
@@ -67,6 +84,7 @@ struct LinkGame {
     char     names[game::MAX_PLAYERS][game::NAME_LEN];   // for the seat picker
     uint8_t  colors[game::MAX_PLAYERS];
     int16_t  life[game::MAX_PLAYERS];
+    LinkVersion version;      // the host's
     uint32_t seen_ms;
 };
 
@@ -96,6 +114,8 @@ enum class LinkAway : uint8_t {
     Left,       // it left the table itself
 };
 LinkAway link_away(int player);
+bool     link_refused(LinkRefused *out);       // host: a board that can't link tries to join now
+bool     link_host_misfit(LinkVersion *out);   // joining: this table's host can't link with this board
 LinkAway link_host_away();    // joined board: how the host went (No unless the status is Lost)
 uint8_t link_want();          // this board's LINK_W_* (host: AUTO or MANUAL for the whole table)
 

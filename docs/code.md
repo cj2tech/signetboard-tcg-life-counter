@@ -45,12 +45,18 @@ tools/make_installer.py  puts a release into the web installer (`web/`, publishe
   it sends no frame signal, and drawing waits for one.
 - A saved player with their own board is known by that board's id, not by the name. The result of
   a linked game is its own packet (`P_RESULT`), which older versions ignore.
+- Linked boards tell each other their version (`P_VERSION` in `link.cpp`, since 01.39.02). They can link
+  if `Game::VERSION`, the number of packets in a copy of the game (`COPY_PARTS`) and the link's own
+  `VERSION` are the same. Raise `Game::VERSION` when a change breaks linking in another way, and
+  never change what is in `P_VERSION`. Also update `SILENT` in `link_screen.cpp` and the wiki's list then.
 - The game is saved about 1.5 seconds after the last change.
 - An update goes to the other half of the flash. The board starts it only if its
   checksum is right, and goes back to the old version if the new one crashes in its
   first seconds (`update_hw.cpp`). A download from GitHub that loses its connection continues
   with an HTTP Range request. The error numbers (`UpdErr` in `update.h`) are in the wiki, so
   don't change them.
+- The board looks for a new version by itself (`update_news_tick()` in `update.cpp`), only while it is already
+  on Wi-Fi. It must never switch Wi-Fi on: that is the user's choice.
 
 ## Publishing an update
 

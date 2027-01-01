@@ -2915,6 +2915,7 @@ void ui_init()
     ui_link_init();
     ui_title_open();   // always first after switching on; needs to know if this board is linked
     ui_wifi_init();
+    ui_update_init();
     ui_battery_init();
     ui_dim_init();
     ui_power_init();

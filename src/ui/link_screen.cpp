@@ -5,6 +5,7 @@
 #include "touch_guard.h"
 #include "../game/session.h"
 #include "../net/link.h"
+#include "../version.h"
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -407,11 +408,18 @@ static void build_host()
     two_buttons(b, "Stop hosting", stop_cb, "Done", done_cb);
 }
 
+static void joiner_popup(const LinkVersion &host);
 static void game_cb(lv_event_t *e)
 {
     const LinkGame *f = link_found((int)(uintptr_t)lv_event_get_user_data(e));
     if (!f) return;
     ui_sound_click();
+    if (f->version.no) {   // ask all the same, so the host hears about it
+        const LinkVersion v = f->version;
+        link_join(f->code, LINK_W_AUTO);
+        joiner_popup(v);
+        return;
+    }
     s_pick_code = f->code;
     s_pick_mask = 0;
     s_pick = PK_MENU;
@@ -455,6 +463,13 @@ static void build_join()
         snprintf(buf, sizeof buf, "Host: %s", f->host_name);
         t = theme::label(c, buf, &lv_font_montserrat_14, theme::text_dim());
         lv_obj_align(t, LV_ALIGN_TOP_LEFT, tx, 32);
+        const bool no = f->version.no;
+        if (no) {
+            snprintf(buf, sizeof buf, "Can't link, it has %s", f->version.text);
+            t = theme::label(c, buf, &lv_font_montserrat_14, theme::bad());
+            lv_obj_align(t, LV_ALIGN_TOP_LEFT, tx, 50);
+            continue;
+        }
         snprintf(buf, sizeof buf, "%d player%s, %d board%s linked", f->num_players, f->num_players == 1 ? "" : "s",
                  f->boards, f->boards == 1 ? "" : "s");
         t = theme::label(c, buf, &lv_font_montserrat_14, theme::text_dim());
@@ -819,6 +834,141 @@ const char *ui_link_status_text()
     return buf;
 }
 
+// ---------------------------------------------------------------- versions that can't link
+
+// A box over everything. The board with the older version gets the ways to
+// update, the other one can send its version.
+static lv_obj_t *s_pop;
+static bool      s_pop_join;       // it is about the host this board wanted to join
+
+static void pop_close() { if (s_pop) lv_obj_del(s_pop); s_pop = nullptr; }
+
+static void pop_leave()            // a board that can't join: stop asking
+{
+    const bool join = s_pop_join;
+    pop_close();
+    if (!join) return;
+    const bool list = s_page == PG_JOIN;
+    link_stop();
+    if (list) { link_search_start(); show(PG_JOIN); }
+    else if (s_page == PG_WAIT) ui_link_close();
+}
+static void pop_dismiss_cb(lv_event_t *) { ui_sound_click(); pop_leave(); }
+static void pop_go_cb(lv_event_t *e)
+{
+    ui_sound_click();
+    const int to = (int)(uintptr_t)lv_event_get_user_data(e);
+    pop_leave();
+    ui_link_close();
+    if (to < 0) ui_menu_open_wifi();
+    else ui_update_open((UpdatePage)to);
+}
+
+static void pop_button(lv_obj_t *c, const char *t, int to, bool main)
+{
+    lv_obj_t *b = theme::button(c, t, lv_pct(100), 44, pop_go_cb, (void *)(intptr_t)to);
+    lv_obj_t *l = lv_obj_get_child(b, 0);
+    if (l) lv_obj_set_style_text_font(l, &lv_font_montserrat_16, 0);
+    if (!main) return;
+    theme::set_fill(b, theme::accent());
+    if (l) lv_obj_set_style_text_color(l, theme::on(theme::accent()), 0);
+}
+
+// other: the other board's version, older or newer than this one
+static void popup(bool join, bool old, const char *body, const char *whose, const char *other)
+{
+    pop_close();
+    ui_sound_down();
+    s_pop_join = join;
+    s_pop = lv_obj_create(lv_layer_top());
+    theme::plain(s_pop);
+    lv_obj_set_size(s_pop, 320, 480);
+    lv_obj_set_style_bg_color(s_pop, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(s_pop, LV_OPA_70, 0);
+    lv_obj_add_flag(s_pop, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *c = lv_obj_create(s_pop);
+    theme::plain(c);
+    lv_obj_set_size(c, 292, LV_SIZE_CONTENT);
+    lv_obj_center(c);
+    lv_obj_set_style_bg_color(c, theme::surface(), 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(c, theme::rad(14), 0);
+    lv_obj_set_style_border_width(c, 2, 0);
+    lv_obj_set_style_border_color(c, theme::accent(), 0);
+    lv_obj_set_style_pad_all(c, 14, 0);
+    lv_obj_set_style_pad_row(c, 8, 0);
+    lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
+    lv_obj_t *head = lv_obj_create(c);
+    theme::plain(head);
+    lv_obj_set_size(head, lv_pct(100), 46);
+    lv_obj_t *l = theme::label(head, old ? "Old firmware\nversion" : "Not compatible", &lv_font_montserrat_20, theme::text());
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(l);
+    for (int i = 0; i < 4; i++) {   // the signs of Factory Reset: left red, left white, right red, right white
+        lv_obj_t *im = lv_img_create(head);
+        lv_img_set_src(im, i & 1 ? &img_warn_white : &img_warn_red);
+        lv_obj_set_style_img_recolor(im, i & 1 ? lv_color_white() : lv_color_hex(0xE8202A), 0);
+        lv_obj_set_style_img_recolor_opa(im, LV_OPA_COVER, 0);
+        lv_obj_align(im, i < 2 ? LV_ALIGN_LEFT_MID : LV_ALIGN_RIGHT_MID, 0, 0);
+    }
+    text(c, body, &lv_font_montserrat_16, theme::text());
+    lv_color_t good = theme::good();
+    if (lv_color_brightness(theme::surface()) > 150) good = lv_color_mix(good, lv_color_black(), LV_OPA_60);   // too pale on light themes
+    char v[48];            // on lines of their own: text wraps at their dots
+    snprintf(v, sizeof v, "%s version: %s", whose, other);
+    l = text(c, v, &lv_font_montserrat_16, old ? good : theme::bad());
+    lv_obj_set_style_pad_top(l, 6, 0);
+    l = text(c, "Your version: " APP_VERSION, &lv_font_montserrat_16, old ? theme::bad() : good);
+    lv_obj_set_style_pad_bottom(l, 6, 0);
+    if (old) {
+        pop_button(c, LV_SYMBOL_LOOP "  Get from another board", (int)UpdatePage::Get, true);
+        pop_button(c, LV_SYMBOL_DOWNLOAD "  Update from GitHub", (int)UpdatePage::GitHub, false);
+        pop_button(c, LV_SYMBOL_WIFI "  Wi-Fi settings", -1, false);
+    } else pop_button(c, LV_SYMBOL_UPLOAD "  Send update", (int)UpdatePage::Share, true);
+    lv_obj_t *d = theme::button(c, "Dismiss", lv_pct(100), 44, pop_dismiss_cb, nullptr);
+    l = lv_obj_get_child(d, 0);
+    if (l) lv_obj_set_style_text_font(l, &lv_font_montserrat_16, 0);
+}
+
+static constexpr const char *SILENT = "01.36.00 or older";   // it can't link and doesn't tell its version
+
+static void joiner_popup(const LinkVersion &host)
+{
+    popup(true, host.cmp > 0, host.cmp > 0 ? "Update to join this game."
+          : "The host's version is not compatible with Sync Play and your version. Please have them update.",
+          "Host", host.text[0] ? host.text : SILENT);
+}
+
+static void host_popup(const LinkRefused &r)
+{
+    char who[32], t[200];
+    if (r.name[0] && strcasecmp(r.name, "Player")) snprintf(who, sizeof who, "%s (Board %04X)", r.name, (unsigned)(r.id & 0xFFFF));
+    else snprintf(who, sizeof who, "Board %04X", (unsigned)(r.id & 0xFFFF));
+    if (r.version.cmp > 0) snprintf(t, sizeof t, "Update so %s can join.", who);
+    else snprintf(t, sizeof t, "%s can't join. Their version is not compatible with Sync Play and your version. Please have them update.", who);
+    popup(false, r.version.cmp > 0, t, "Their", r.version.text[0] ? r.version.text : SILENT);
+}
+
+static void versions_tick()
+{
+    static uint32_t told[LINK_MAX_BOARDS];   // host: once for each board at this table
+    static uint8_t  next, table;
+    if (table != link_code()) { table = link_code(); memset(told, 0, sizeof told); }
+    if (s_pop) {
+        if (s_pop_join && link_status() == LinkStatus::Linked) { pop_close(); return; }   // the host has been updated
+        if (lv_obj_get_child(lv_layer_top(), -1) != s_pop) lv_obj_move_foreground(s_pop);
+        return;
+    }
+    if (ui_title_is_open()) return;
+    LinkVersion host;
+    if (link_host_misfit(&host)) { joiner_popup(host); return; }
+    LinkRefused r;
+    if (!link_refused(&r)) return;
+    for (uint32_t id : told) if (id == r.id) return;
+    told[next++ % LINK_MAX_BOARDS] = r.id;
+    host_popup(r);
+}
+
 // ---------------------------------------------------------------- tick
 
 static void link_timer_cb(lv_timer_t *)
@@ -857,6 +1007,7 @@ static void link_timer_cb(lv_timer_t *)
         }
     }
     if (pick) ui_pick_from_link();
+    versions_tick();
     ui_away_tick();
     ui_net_tick(s_root || ui_menu_is_open() || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open() || ui_match_is_open()
                 || ui_people_asks() || ui_planes_is_open() || ui_kingdom_is_open());   // would cover the pick's banner

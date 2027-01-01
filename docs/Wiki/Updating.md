@@ -7,6 +7,21 @@ Installing needs 30% battery, or USB power from a computer. The game and setting
 If an update fails or the new version crashes at the start, the board keeps the version it
 had.
 
+## Update notifications
+
+While the board is on [Wi-Fi](Settings), it looks for a new version on GitHub: soon after it
+connects, then once a day. It never turns Wi-Fi on by itself. When there is a new version:
+
+- A message on the title page shows what's new. **Update** opens the update page, and nothing
+  is installed until you press **Update now** there. **Later** closes the message.
+- A bar stays at the top of the title page until you update. Tap it to open the update page.
+- The **Update** tab shows a bell.
+
+**Skip this version** hides the message and the bar until the next version is out. Nothing
+shows during a game, and the board doesn't look while it is in a [linked](Linking-Boards) game.
+
+To stop this, switch off **Update notifications** in **Settings > Update**.
+
 ## From GitHub
 
 1. Connect the board to [Wi-Fi](Settings).

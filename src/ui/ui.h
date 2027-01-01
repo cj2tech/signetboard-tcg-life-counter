@@ -98,11 +98,18 @@ void ui_wifi_tab_gone();               // the menu closed
 void ui_wifi_close();
 
 // Version, credits and updates from GitHub (update_screen.cpp)
+void ui_update_init();                 // after ui_wifi_init(); looks for a new version by itself
+bool ui_update_bar();                  // the title page has to tell about one
+lv_obj_t *ui_update_bell(lv_obj_t *parent, const lv_font_t *font);   // a new version is there; nullptr = there is none
 void ui_update_build_tab(lv_obj_t *tab);   // Menu > Settings > Update
 void ui_about_open();                  // Settings > Device > About
 void ui_update_tab_gone();             // the menu closed
+enum class UpdatePage : uint8_t { GitHub, Get, Share };
+void ui_update_open(UpdatePage p);     // opens the menu there
 void ui_update_close();                // its pages over the menu
 void ui_menu_open_wifi();              // the Wi-Fi tab
+void ui_menu_open_update();            // the Update tab
+void ui_menu_news();                   // a new version was found: bell on the Update tab
 
 // Low battery warning (battery_warn.cpp)
 void ui_battery_init();                // checks once a second
@@ -130,6 +137,8 @@ void ui_title_open();
 void ui_title_close();
 void ui_title_refresh();               // after a theme change; no-op if closed
 void ui_title_update();                // linked boards changed the game: game details on Resume
+void ui_title_news();                  // shows or removes the bar about a new version
+lv_obj_t *ui_title_on_top();           // the page, if nothing covers it
 void ui_title_hide(bool on);           // under the open menu: not drawn
 bool ui_title_is_open();
 bool ui_game_in_progress();            // something to resume or lose

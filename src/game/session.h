@@ -89,6 +89,15 @@ bool session_status_on(uint8_t what);
 void session_set_outline(MenuOutline o);
 void session_set_status(uint8_t what, bool on);
 
+// Telling about a new version (ui/update_screen.cpp). Also saved apart from Settings.
+struct NewsSettings {
+    uint8_t off;         // 1: doesn't look by itself (0 = default)
+    char    shown[9];    // the pop-up was shown for this version
+    char    skip[9];     // "Skip this version"
+};
+const NewsSettings &session_news();
+void session_set_news(const NewsSettings &n);
+
 // Players this board shows in its view, in seat order (Single: 1, Duo: 2, ...). Returns the count.
 // players: as if the game had that many (0 = as many as it has).
 int  session_view_players(uint8_t *out, int players = 0);

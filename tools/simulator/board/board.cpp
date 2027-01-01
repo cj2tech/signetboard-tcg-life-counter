@@ -363,7 +363,10 @@ void        update_hw_forget() {}
 bool        update_hw_went_back() { return false; }
 const char *update_hw_text()
 {
-    static const std::string t = APP_VERSION "\n1000000\n" + std::string(64, '0') + "\nThe simulator can't install updates\n";
+    // For tests: the version GitHub has, and what's new in it
+    const char *v = getenv("SIM_GITHUB_VERSION"), *n = getenv("SIM_GITHUB_NOTES");
+    static const std::string t = std::string(v ? v : APP_VERSION) + "\n1000000\n" + std::string(64, '0') + "\n" +
+                                 (n ? n : "The simulator can't install updates") + "\n";
     return t.c_str();
 }
 void update_hw_radio_off() {}

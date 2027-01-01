@@ -46,6 +46,14 @@ static uint8_t  s_sha[32];
 static bool     s_same, s_none;
 static UpdErr   s_err = UpdErr::None;
 
+// Looking by itself (update_news_tick)
+static constexpr uint32_t NEWS_SETTLE_MS = 4000, NEWS_AGAIN_MS = 15 * 60000, NEWS_EVERY_MS = 24 * 3600000;
+static bool     s_quiet = false;           // the Info job is one of these
+static char     s_news[12];
+static uint32_t s_news_at;                 // the next one, if s_news_set
+static bool     s_news_set = false;
+static void     quiet_ended(bool ok);
+
 static int      s_retries, s_reached;      // tries since the download last got further, and how far that was
 static uint32_t s_retry_at, s_lost_at;
 static bool     s_alone = false;           // the link is paused, so it can't take Wi-Fi away from a download
@@ -259,6 +267,7 @@ static void begin_job()
     default: return;
     }
     if (s_running) return;
+    if (s_quiet) { s_want = Want::None; quiet_ended(false); return; }
     if (s_want == Want::Share) s_share = ShareStatus::Failed;   // could not even start
     else s_status = s_want == Want::Info ? UpdateStatus::CheckFailed : UpdateStatus::Failed;
     s_err = UpdErr::Memory;
@@ -289,11 +298,28 @@ static void retry_tick()
     }
 }
 
+static void news_next(uint32_t ms) { s_news_at = now() + ms; s_news_set = true; }
+
+// update.txt was read: what it says holds until the next time.
+static void news_found()
+{
+    strcpy(s_news, compare(s_version) > 0 ? s_version : "");
+    news_next(NEWS_EVERY_MS);
+}
+
+static void quiet_ended(bool ok)
+{
+    s_quiet = false;
+    if (ok && read_info(update_hw_text())) news_found();
+    else news_next(NEWS_AGAIN_MS);
+}
+
 static void job_ended(bool ok)
 {
     Want w = s_want;
     s_want = Want::None;
     s_running = false;
+    if (s_quiet) { quiet_ended(ok); return; }
     s_err = update_hw_error();
     if (!ok && (w == Want::Info || w == Want::Url) && !online() && update_err_resumes(s_err)) s_err = UpdErr::WifiLost;
     switch (w) {
@@ -302,6 +328,7 @@ static void job_ended(bool ok)
         if (ok && !read_info(update_hw_text())) { ok = false; s_err = UpdErr::Busy; }
         if (!ok) { s_status = UpdateStatus::CheckFailed; break; }
         s_same = compare(s_version) == 0;
+        news_found();
         s_status = compare(s_version) > 0 ? UpdateStatus::Available : UpdateStatus::UpToDate;
         break;
     case Want::Url:
@@ -328,6 +355,7 @@ static void drop_job()
     if (s_want == Want::Peer) wlan_hw_disconnect();
     s_want = Want::None;
     s_running = false;
+    if (s_quiet) { s_quiet = false; news_next(NEWS_AGAIN_MS); }
 }
 
 void update_tick()
@@ -361,11 +389,27 @@ void update_tick()
 
 // ---------------------------------------------------------------- public
 
-bool update_busy() { return s_radio || s_alone || s_want != Want::None || installing(); }
+bool update_busy() { return s_radio || s_alone || (s_want != Want::None && !s_quiet) || installing(); }
+
+void update_news_tick(bool may)
+{
+    if (!online()) {                       // a new connection: look soon, unless that was done today
+        if (!s_news_set || (int32_t)(s_news_at - now()) < (int32_t)NEWS_SETTLE_MS) news_next(NEWS_SETTLE_MS);
+        return;
+    }
+    if (!may || !s_news_set || (int32_t)(now() - s_news_at) < 0) return;
+    if (s_status != UpdateStatus::Idle || s_want != Want::None || s_running || s_search || s_radio || s_alone ||
+        s_share != ShareStatus::Off || update_hw_state() == UpdJob::Working) return;
+    s_quiet = true;
+    s_want = Want::Info;
+}
+
+const char *update_news() { return s_news; }
 
 void update_check()
 {
-    if (s_want != Want::None || installing()) return;
+    if (s_quiet) s_quiet = false;          // it is looking already: now for the page
+    else if (s_want != Want::None || installing()) return;
     s_none = false;
     s_status = UpdateStatus::Checking;
     s_from_peer = false;
@@ -426,7 +470,7 @@ void update_leave()
     if (s_status == UpdateStatus::Restarting) return;
     if (s_running && installing() && update_hw_state() == UpdJob::Done) return;
     const bool cut = installing();
-    drop_job();
+    if (!s_quiet) drop_job();
     if (cut) update_hw_forget();           // a failed one stays, to go on after a look at the Wi-Fi settings
     s_status = UpdateStatus::Idle;
     s_share = ShareStatus::Off;
@@ -454,6 +498,7 @@ bool update_none_published() { return s_none; }
 
 void share_start()
 {
+    if (s_quiet) drop_job();
     if (s_want != Want::None || installing()) return;
     snprintf(s_code, sizeof s_code, "%04u", (unsigned)(storage_random() % 10000));
     snprintf(s_name, sizeof s_name, "%s", people::device_shown());
@@ -479,6 +524,7 @@ int share_percent()
 void peers_search(bool on)
 {
     if (on == s_search || (on && installing())) return;
+    if (on && s_quiet) drop_job();
     s_search = on;
     s_peers_n = 0;
     if (on) s_scan_at = now();

@@ -1,6 +1,7 @@
 // Linking boards: host / join logic. See link.h for the idea.
 #include "link.h"
 #include "wlan.h"
+#include "../version.h"
 #include "../game/people.h"
 #include "../game/session.h"
 #include "../game/storage.h"
@@ -15,7 +16,7 @@ using namespace game;
 
 static constexpr uint16_t MAGIC   = 0x4B4C;   // "LK"
 static constexpr uint8_t  VERSION = 2;   // 2: channel in every packet
-enum : uint8_t { P_BEACON = 1, P_HELLO = 2, P_CMD = 3, P_COPY = 4, P_BYE = 5, P_PROBE = 6, P_MOVE = 7, P_PICK = 8, P_END = 9, P_RESULT = 10, P_AWAY = 11 };
+enum : uint8_t { P_BEACON = 1, P_HELLO = 2, P_CMD = 3, P_COPY = 4, P_BYE = 5, P_PROBE = 6, P_MOVE = 7, P_PICK = 8, P_END = 9, P_RESULT = 10, P_AWAY = 11, P_VERSION = 12 };
 
 #pragma pack(push, 1)
 struct Hdr {
@@ -41,6 +42,11 @@ struct Result {         // any board: who won (older firmware ignores it)
 struct Away {           // host: LinkAway of each player, while one is away (older firmware ignores it)
     Hdr      h;
     uint8_t  player[MAX_PLAYERS];
+};
+struct Ver {            // every board with each Hello or Beacon (older firmware ignores it). Never change what is in it: it has to
+    Hdr      h;         // be understood by boards that can't link. Hdr::version doesn't count for it
+    uint8_t  v[3];      // APP_VERSION
+    uint8_t  game, parts;   // Game::VERSION, COPY_PARTS: boards link if both are the same, and Hdr::version
 };
 struct Beacon {         // host, once a second
     Hdr      h;
@@ -187,6 +193,19 @@ static uint16_t s_buf_id = 0;
 static uint16_t s_buf_have = 0;           // bit per part received
 static bool     s_waiting = true;         // joined, but the host hasn't seated us yet
 
+// firmware versions of the boards heard at this table
+struct Heard { uint32_t id; LinkVersion v; };
+static Heard    s_heard[LINK_MAX_BOARDS + 2];
+static LinkRefused s_refused;            // host: a board that can't link asked to join
+static uint32_t s_refused_at = 0;        // ... last, 0 = none
+static bool     s_misfit = false;        // joined board: the host's copies are another version's
+// Boards up to 01.39.00 don't tell their version. One that can't link never gets a game it understands, so
+// it keeps asking as fast as a board that joins; the others slow down to HELLO_MS at once.
+static uint32_t s_asks_since[LINK_MAX_BOARDS], s_asks_last[LINK_MAX_BOARDS];
+static constexpr uint32_t ASKS_MS = 8000, ASKS_GAP_MS = 800;
+static uint32_t s_misfit_at = 0;         // since when
+static constexpr uint32_t REFUSED_MS = 3000;   // it stopped asking
+
 // channel
 static constexpr int      CHANNELS = 13;
 static constexpr uint32_t HOP_MS = 120, PROBE_MS = 500, MOVE_GAP_MS = 10000;
@@ -214,6 +233,98 @@ static void hdr(Hdr &h, uint8_t type)
     h.code = s_code;
     h.channel = s_ch;
     h.from = s_id;
+}
+
+// ---------------------------------------------------------------- firmware versions
+
+static void my_version(uint8_t v[3])
+{
+    int a = 0, b = 0, c = 0;
+    sscanf(APP_VERSION, "%d.%d.%d", &a, &b, &c);
+    v[0] = (uint8_t)a; v[1] = (uint8_t)b; v[2] = (uint8_t)c;
+}
+
+static void send_version()
+{
+    Ver p{};
+    hdr(p.h, P_VERSION);
+    my_version(p.v);
+    p.game = (uint8_t)Game::VERSION;
+    p.parts = (uint8_t)COPY_PARTS;
+    link_hw_send(&p, sizeof p);
+}
+
+static LinkVersion read_version(const Ver &p)
+{
+    LinkVersion out{};
+    uint8_t me[3];
+    my_version(me);
+    const int d = memcmp(p.v, me, 3);
+    out.cmp = (int8_t)(d > 0 ? 1 : d < 0 ? -1 : 0);
+    out.no = p.h.version != VERSION || p.game != (uint8_t)Game::VERSION || p.parts != COPY_PARTS;
+    snprintf(out.text, sizeof out.text, "%02u.%02u.%02u", p.v[0], p.v[1], p.v[2]);
+    return out;
+}
+
+static LinkVersion *heard(uint32_t id)
+{
+    for (Heard &h : s_heard) if (id && h.id == id) return &h.v;
+    return nullptr;
+}
+
+static void keep_version(uint32_t id, const LinkVersion &v)
+{
+    LinkVersion *at = heard(id);
+    if (!at) {
+        Heard *to = nullptr;
+        for (Heard &h : s_heard) {       // a free place, or one of a board that left
+            bool here = h.id && h.id == s_host_id;
+            for (const Seat &st : s_roster.slot) here |= h.id && st.id == h.id;
+            if (!here) { to = &h; break; }
+        }
+        if (!to) return;
+        to->id = id;
+        to->v = LinkVersion{};
+        at = &to->v;
+    }
+    if (memcmp(at, &v, sizeof v)) { *at = v; s_events |= LINK_EV_STATUS; }
+}
+
+static void hear_version(const Ver &p)
+{
+    const LinkVersion v = read_version(p);
+    if (s_status == LinkStatus::Searching) {
+        for (int i = 0; i < s_found_n; i++)
+            if (s_found[i].code == p.h.code && memcmp(&s_found[i].version, &v, sizeof v)) { s_found[i].version = v; s_events |= LINK_EV_FOUND; }
+        return;
+    }
+    keep_version(p.h.from, v);
+}
+
+bool link_refused(LinkRefused *out)
+{
+    if (s_status != LinkStatus::Hosting || !s_refused_at) return false;
+    *out = s_refused;
+    return true;
+}
+
+static void misfit_copy()
+{
+    if (s_misfit) return;
+    s_misfit = true;
+    s_misfit_at = now();
+}
+
+bool link_host_misfit(LinkVersion *out)
+{
+    if (!link_is_client() || s_status == LinkStatus::Linked) return false;
+    const LinkVersion *h = heard(s_host_id);
+    if (!s_misfit && !(h && h->no)) return false;
+    if (!h && now() - s_misfit_at < 2 * BEACON_MS + 500) return false;   // it may still tell its version
+    if (h) *out = *h;
+    else { *out = LinkVersion{}; out->cmp = -1; }   // doesn't tell its version: older than this
+    out->no = true;
+    return true;
 }
 
 static bool radio_on()
@@ -600,6 +711,7 @@ static void send_beacon()
         b.life[i] = g.player(i).life;
     }
     link_hw_send(&b, sizeof(b));
+    send_version();
     s_last_beacon = now();
 }
 
@@ -695,12 +807,34 @@ static void away_tick()
 static void host_hello(const Hello &p)
 {
     int sl = slot_of(p.h.from);
+    const LinkVersion *ver = heard(p.h.from);
+    if (sl > 0 && !ver && s_asks_since[sl]) {
+        if (now() - s_asks_last[sl] > ASKS_GAP_MS) s_asks_since[sl] = 0;   // it has the game
+        else if (now() - s_asks_since[sl] > ASKS_MS) {
+            LinkVersion old{};
+            old.no = true;
+            old.cmp = -1;
+            keep_version(p.h.from, old);
+            ver = heard(p.h.from);
+        }
+        s_asks_last[sl] = now();
+    }
+    if (ver && ver->no) {   // no seat for it: its players would be on no board
+        if (sl > 0) { s_roster.slot[sl].id = 0; s_dirty = true; }
+        if (!s_refused_at) s_events |= LINK_EV_STATUS;
+        s_refused.version = *ver;
+        s_refused.id = p.h.from;
+        copy_name(s_refused.name, p.name);
+        s_refused_at = now() ? now() : 1;
+        return;
+    }
     if (sl < 0) {
         for (int i = 1; i < LINK_MAX_BOARDS; i++)
             if (!s_roster.slot[i].id) { sl = i; break; }
         if (sl < 0) return;   // table full
         memset(&s_roster.slot[sl], 0, sizeof(Seat));
         s_roster.slot[sl].id = p.h.from;
+        s_asks_since[sl] = s_asks_last[sl] = now() ? now() : 1;
         s_new_slots |= (uint8_t)(1 << sl);
         for (int k = 0; k < MAX_PLAYERS; k++) if (s_gone[k] && s_gone_id[k] == p.h.from) s_gone[k] = 0;   // back
         s_dirty = true;
@@ -808,6 +942,7 @@ static void send_hello()
     copy_name(p.name, session_settings().board_name);
     p.wifi_on = wlan_status() == WlanStatus::Connected;
     p.wifi_want = (uint8_t)wlan_want_channel();
+    send_version();        // first, so the host knows it when it sees the Hello
     link_hw_send(&p, sizeof(p));
     s_last_hello = now();
 }
@@ -841,7 +976,11 @@ static void client_copy_done()
     memcpy(&st, s_buf + o, sizeof(State)); o += sizeof(State);
     memcpy(&h, s_buf + o, sizeof(History)); o += sizeof(History);
     memcpy(origins, s_buf + o, HISTORY_LEN);
-    if (st.magic != Game::MAGIC || st.version != Game::VERSION || st.num_players < 1 || st.num_players > MAX_PLAYERS) return;
+    if (st.magic != Game::MAGIC || st.version != Game::VERSION || st.num_players < 1 || st.num_players > MAX_PLAYERS) {
+        if (st.magic == Game::MAGIC && st.version != Game::VERSION) misfit_copy();
+        return;
+    }
+    s_misfit = false;
 
     int sl = -1;
     for (int i = 1; i < LINK_MAX_BOARDS; i++) if (r.slot[i].id == s_id) sl = i;
@@ -921,7 +1060,8 @@ static void client_copy_done()
 static void client_copy_part(const uint8_t *pkt, int len)
 {
     const CopyHdr *ch = (const CopyHdr *)pkt;
-    if (ch->parts != COPY_PARTS || ch->part >= COPY_PARTS) return;   // other firmware version
+    if (ch->parts != COPY_PARTS) { misfit_copy(); return; }   // other firmware version
+    if (ch->part >= COPY_PARTS) return;
     if (ch->copy_id != s_buf_id) { s_buf_id = ch->copy_id; s_buf_have = 0; }
     int n = len - (int)sizeof(CopyHdr);
     int at = ch->part * CHUNK;
@@ -973,6 +1113,7 @@ static void found_beacon(const Beacon &b)
     if (i == s_found_n) {
         if (s_found_n == 8) return;
         s_found_n++;
+        memset(&s_found[i], 0, sizeof s_found[i]);
         s_events |= LINK_EV_FOUND;
     }
     LinkGame &f = s_found[i];
@@ -1035,6 +1176,9 @@ static void reset_all()
     s_new_slots = s_away_left = 0;
     s_host_left = false;
     memset(s_wifi_on, 0, sizeof s_wifi_on);
+    memset(s_heard, 0, sizeof s_heard);
+    s_misfit = false;
+    s_refused_at = 0;
     memset(s_wifi_want, 0, sizeof s_wifi_want);
 }
 
@@ -1173,7 +1317,11 @@ void link_tick()
     while ((len = link_hw_recv(pkt, sizeof(pkt))) > 0) {
         if (len < (int)sizeof(Hdr)) continue;
         const Hdr *h = (const Hdr *)pkt;
-        if (h->magic != MAGIC || h->version != VERSION || h->from == s_id) continue;
+        if (h->magic != MAGIC || (h->version != VERSION && h->type != P_VERSION) || h->from == s_id) continue;
+        if (h->type == P_VERSION) {
+            if (len >= (int)sizeof(Ver) && (s_status == LinkStatus::Searching || h->code == s_code)) hear_version(*(const Ver *)pkt);
+            continue;
+        }
         if (s_status == LinkStatus::Searching) {
             if (h->type == P_BEACON && len >= (int)sizeof(Beacon)) found_beacon(*(const Beacon *)pkt);
             continue;
@@ -1224,6 +1372,7 @@ void link_tick()
         }
     }
     if (s_result_left && !s_hopping && now() - s_last_result >= RESULT_MS) send_result();
+    if (s_refused_at && now() - s_refused_at > REFUSED_MS) { s_refused_at = 0; s_events |= LINK_EV_STATUS; }
     switch (s_status) {
     case LinkStatus::Hosting:   host_tick(); break;
     case LinkStatus::Searching: search_tick(); break;

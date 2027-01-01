@@ -49,6 +49,12 @@ volume in **Settings > Device**.
 host shows its table code, and that their versions
 [can link](Linking-Boards#compatible-versions). Then move them closer.
 
+**It stays on "Joining...".** The versions may not be able to link. Update the older board, see
+[Compatible versions](Linking-Boards#compatible-versions).
+
+**It says "Not compatible" or "Old firmware version".** The two boards have versions that can't
+link. Update the older one with the buttons in the message, or in **Settings > Update**.
+
 **It says "Host lost".** Turn the host back on, or choose **Host it here** in
 **Settings > Sync** on another board.
 

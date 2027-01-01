@@ -303,6 +303,10 @@ If the host is lost, choose **Host it here** on another board to keep playing.
 USB power from a computer. The board restarts by itself, and the game and settings are
 kept. If something goes wrong, the board keeps the version it had.
 
+While the board is on Wi-Fi, it looks for a new version once a day and tells you on the title
+page. It never turns Wi-Fi on by itself. Switch off **Update notifications** in
+**Settings > Update** to stop this.
+
 - **From GitHub:** connect to Wi-Fi, choose **Update from GitHub** and press
   **Update now**. If the board is up to date, you can install the same version again.
   If the connection drops, the board continues where it stopped.

@@ -8,6 +8,8 @@
 #include "../net/wlan.h"
 #include "../net/link.h"
 #include "../hal/battery.h"
+#include "../game/session.h"
+#include "touch_guard.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -145,15 +147,152 @@ static void progress(lv_obj_t *p)
     s_pct = centered(p, "", &lv_font_montserrat_20, theme::text());
 }
 
+// ---------------------------------------------------------------- a new version is out
+
+bool ui_update_bar() { return *update_news() && !session_news().off && strcmp(update_news(), session_news().skip); }
+
+lv_obj_t *ui_update_bell(lv_obj_t *p, const lv_font_t *f)
+{
+    if (!*update_news()) return nullptr;
+    return theme::label(p, LV_SYMBOL_BELL, f, lv_color_brightness(theme::surface()) > 150 ? theme::bad() : lv_color_hex(0xFFC21A));
+}
+
+static void news_cb(lv_event_t *e)
+{
+    ui_sound_click();
+    NewsSettings n = session_news();
+    n.off = !lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
+    session_set_news(n);
+}
+
+// Pop-up on the title page, a child of it so it goes when the page does.
+enum : uint8_t { POP_UPDATE, POP_LATER, POP_SKIP };
+static lv_obj_t *s_pop;
+static void pop_cb(lv_event_t *e)
+{
+    ui_sound_click();
+    const int what = (int)(uintptr_t)lv_event_get_user_data(e);
+    lv_obj_del_async(s_pop);               // its button is still in use here
+    if (what == POP_SKIP) {
+        NewsSettings n = session_news();
+        snprintf(n.skip, sizeof n.skip, "%s", update_news());
+        session_set_news(n);
+    }
+    if (what == POP_UPDATE) ui_update_open(UpdatePage::GitHub);
+}
+
+static void popup(lv_obj_t *title)
+{
+    ui_dim_wake();
+    s_pop = lv_obj_create(title);
+    lv_obj_add_event_cb(s_pop, [](lv_event_t *) { s_pop = nullptr; }, LV_EVENT_DELETE, nullptr);
+    theme::plain(s_pop);
+    lv_obj_set_size(s_pop, 320, 480);
+    lv_obj_set_style_bg_color(s_pop, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(s_pop, LV_OPA_70, 0);
+    lv_obj_add_flag(s_pop, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *c = lv_obj_create(s_pop);
+    theme::plain(c);
+    lv_obj_set_size(c, 292, LV_SIZE_CONTENT);
+    lv_obj_center(c);
+    lv_obj_set_style_bg_color(c, theme::surface(), 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(c, theme::rad(14), 0);
+    lv_obj_set_style_border_width(c, 2, 0);
+    lv_obj_set_style_border_color(c, theme::accent(), 0);
+    lv_obj_set_style_pad_all(c, 14, 0);
+    lv_obj_set_style_pad_row(c, 8, 0);
+    lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
+    lv_obj_t *l = centered(c, LV_SYMBOL_DOWNLOAD "  Update available", &lv_font_montserrat_20, theme::text());
+    lv_obj_set_style_pad_bottom(l, 4, 0);
+    lv_color_t good = theme::good();
+    if (lv_color_brightness(theme::surface()) > 150) good = lv_color_mix(good, lv_color_black(), LV_OPA_60);   // too pale on light themes
+    char buf[120];
+    snprintf(buf, sizeof buf, "New version: %s", update_news());
+    text(c, buf, &lv_font_montserrat_16, good);
+    text(c, "Your version: " APP_VERSION, &lv_font_montserrat_16, theme::text_dim());
+    l = text(c, "WHAT'S NEW", &lv_font_montserrat_14, theme::text_dim());
+    lv_obj_set_style_pad_top(l, 4, 0);
+    // The first lines, a row each or two; the update page has them all.
+    lv_obj_t *n = lv_obj_create(c);
+    theme::plain(n);
+    lv_obj_set_size(n, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_max_height(n, 96, 0);
+    lv_obj_set_flex_flow(n, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(n, 4, 0);
+    lv_obj_add_flag(n, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_right(n, 8, 0);
+    theme::scroll_page(n);
+    for (const char *p = update_notes(); *p;) {
+        const int len = (int)strcspn(p, "\n");
+        snprintf(buf, sizeof buf, "%.*s", LV_MIN(len, 110), p);
+        text(n, buf, &lv_font_montserrat_14, theme::text());
+        p += len;
+        if (*p) p++;
+    }
+    static const char *const T[] = {"Update", "Later", "Skip this version"};
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *b = theme::button(c, T[i], lv_pct(100), 44, pop_cb, (void *)(uintptr_t)i);
+        lv_obj_t *t = lv_obj_get_child(b, 0);
+        lv_obj_set_style_text_font(t, &lv_font_montserrat_16, 0);
+        if (i) continue;
+        theme::set_fill(b, theme::accent());
+        lv_obj_set_style_text_color(t, theme::on(theme::accent()), 0);
+    }
+}
+
+static void build_home();
+static void news_tick()
+{
+    // Not over a linked game: reaching GitHub keeps the radio and the memory busy for a moment.
+    update_news_tick(!session_news().off && !ui_locked() && (ui_title_is_open() || link_status() == LinkStatus::Off));
+    static char told[12];                  // what the title page and the tab show
+    static bool bar;
+    if (strcmp(told, update_news()) || bar != ui_update_bar()) {
+        snprintf(told, sizeof told, "%s", update_news());
+        bar = ui_update_bar();
+        ui_title_news();
+        ui_menu_news();
+        if (s_tab) { lv_obj_clean(s_tab); build_home(); }
+    }
+    if (s_pop || !bar || ui_locked() || !strcmp(session_news().shown, told)) return;
+    const bool read = s_root && s_page == PG_GITHUB && update_status() == UpdateStatus::Available;   // seen on its page: no pop-up
+    lv_obj_t *title = ui_title_on_top();
+    if (!title && !read) return;           // never over a game or a page: when the title page is back
+    NewsSettings n = session_news();
+    snprintf(n.shown, sizeof n.shown, "%s", told);
+    session_set_news(n);
+    if (!read) popup(title);
+}
+
 static void build_home()
 {
     lv_obj_t *s_body = s_tab;
     gap(s_body, 0);
     centered(s_body, "Version " APP_VERSION, &lv_font_montserrat_24, theme::text());
     gap(s_body, 6);
-    line(s_body, LV_SYMBOL_DOWNLOAD, "Update from GitHub", "Needs Wi-Fi", PG_GITHUB);
+    char found[32];
+    snprintf(found, sizeof found, "%s is available", update_news());
+    line(s_body, LV_SYMBOL_DOWNLOAD, "Update from GitHub", *update_news() ? found : "Needs Wi-Fi", PG_GITHUB);
+    if (*update_news()) {
+        lv_obj_t *r = lv_obj_get_child(s_body, -1);
+        lv_obj_set_style_text_color(lv_obj_get_child(r, 2), lv_color_brightness(theme::surface()) > 150 ? lv_color_mix(theme::good(), lv_color_black(), LV_OPA_60) : theme::good(), 0);
+        lv_obj_align(ui_update_bell(r, &lv_font_montserrat_20), LV_ALIGN_RIGHT_MID, -34, 0);
+    }
     line(s_body, LV_SYMBOL_LOOP, "Get from another board", "No Wi-Fi needed", PG_GET);
     line(s_body, LV_SYMBOL_UPLOAD, "Share with another board", "No Wi-Fi needed", PG_SHARE);
+    gap(s_body, 2);
+    lv_obj_t *r = lv_obj_create(s_body);
+    theme::plain(r);
+    lv_obj_set_size(r, lv_pct(100), 48);
+    lv_obj_align(theme::label(r, "Update notifications", &lv_font_montserrat_16, theme::text()), LV_ALIGN_LEFT_MID, 4, -11);
+    lv_obj_align(theme::label(r, "Checks GitHub when on Wi-Fi", &lv_font_montserrat_14, theme::text_dim()), LV_ALIGN_LEFT_MID, 4, 11);
+    lv_obj_t *sw = lv_switch_create(r);
+    touch_guard(sw);
+    lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -4, 0);
+    lv_obj_set_style_bg_color(sw, theme::accent(), LV_PART_INDICATOR | LV_STATE_CHECKED);
+    if (!session_news().off) lv_obj_add_state(sw, LV_STATE_CHECKED);
+    lv_obj_add_event_cb(sw, news_cb, LV_EVENT_VALUE_CHANGED, nullptr);
     if (update_went_back()) {
         gap(s_body, 2);
         centered(s_body, "The new version didn't start properly, so this one was put back.", &lv_font_montserrat_16, theme::bad());
@@ -540,6 +679,7 @@ static int page_state()
 static void tick_cb(lv_timer_t *)
 {
     update_tick();
+    news_tick();
     if (!s_root) return;
     if (s_page == PG_GITHUB && online() && update_status() == UpdateStatus::Idle) update_check();
     int now = page_state();
@@ -588,12 +728,18 @@ static void close_page()
 
 void ui_update_close() { if (s_root) show(PG_HOME); }   // also stops sharing or searching
 
+void ui_update_open(UpdatePage p)
+{
+    ui_menu_open_update();
+    show(p == UpdatePage::GitHub ? PG_GITHUB : p == UpdatePage::Get ? PG_GET : PG_SHARE);
+}
+
 void ui_about_open() { show(PG_ABOUT); }
+
+void ui_update_init() { lv_timer_create(tick_cb, 100, nullptr); }
 
 void ui_update_build_tab(lv_obj_t *tab)
 {
-    static bool timer = false;
-    if (!timer) { lv_timer_create(tick_cb, 100, nullptr); timer = true; }
     s_tab = tab;
     build_home();
 }

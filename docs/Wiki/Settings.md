@@ -133,6 +133,10 @@ or school ones that ask for a user name, do not work.
 
 Installs a new version. See [[Updating]].
 
+**Update notifications** tells you on the title page when a new version is on GitHub. It is on by
+default and only looks while the board is on Wi-Fi. See
+[Update notifications](Updating#update-notifications).
+
 ## Factory reset
 
 ![The factory reset warning](images/factory-reset.png)

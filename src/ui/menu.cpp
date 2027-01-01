@@ -1264,6 +1264,11 @@ static void build_sub_row()
         lv_obj_t *ic = theme::label(b, TAB_ICONS[t], &font_icons_24, c);
         if (!on) lv_obj_set_style_text_opa(ic, LV_OPA_70, 0);
         theme::label(b, TAB_NAMES[t], &lv_font_montserrat_12, c);
+        if (t != TAB_UPDATE) continue;
+        if (lv_obj_t *bell = ui_update_bell(b, &lv_font_montserrat_16)) {   // at the icon's corner
+            lv_obj_add_flag(bell, LV_OBJ_FLAG_IGNORE_LAYOUT);
+            lv_obj_align(bell, LV_ALIGN_TOP_MID, 19, -1);
+        }
     }
 }
 
@@ -1493,4 +1498,11 @@ void ui_menu_open_wifi()
     ui_update_close();
     if (!ui_menu_is_open()) ui_menu_open(TAB_WIFI);
     else show_tab(TAB_WIFI);
+}
+void ui_menu_news() { if (s_menu) build_sub_row(); }
+void ui_menu_open_update()
+{
+    ui_update_close();
+    if (!ui_menu_is_open()) ui_menu_open(TAB_UPDATE);
+    else show_tab(TAB_UPDATE);
 }

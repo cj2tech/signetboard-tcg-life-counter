@@ -101,5 +101,13 @@ Boards can only link with a version from the same row. **Settings > Update** sho
 | 01.37.11 and newer | Each other. Later versions should stay compatible |
 | 01.27.01 to 01.36.00 | Each other, but not with 01.37.11 or newer |
 
+If a board tries to join and the versions can't link, both boards say so. The older one offers
+**Get from another board**, **Update from GitHub** and **Wi-Fi settings**. The newer one offers
+**Send update**, which shares its version like [**Share with another board**](Updating#from-another-board).
+Versions that can link don't show anything.
+
+Boards before 01.39.02 can't show this message. They stay on "Joining...", and only the newer
+board tells you.
+
 01.37.11 added the game modes, which changed how boards share a game. The same version on every
 board is still best, so that all of them have the same features. See [[Updating]].

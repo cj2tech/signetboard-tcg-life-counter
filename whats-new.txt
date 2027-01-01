@@ -1,1 +1,3 @@
-Added: Six holiday themes: New Year's, St. Patrick's, Easter, July 4th, Halloween and Christmas [[Settings]]
+Added: The title page tells you when a new version is on GitHub, if Wi-Fi is on. Can be switched off [[Updating#Update notifications]]
+Fixed: A board whose version can't link now says so and offers the update, instead of staying on Joining [[Linking-Boards#Compatible versions]]
+Fixed: The host is told who can't join because of their version, and can send the update [[Linking-Boards#Compatible versions]]

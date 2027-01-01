@@ -4,6 +4,7 @@
 #include "theme.h"
 #include "../game/session.h"
 #include "../net/link.h"
+#include "../net/update.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -11,7 +12,7 @@ using namespace game;
 
 LV_IMG_DECLARE(img_logo);
 
-static lv_obj_t *s_title = nullptr, *s_details = nullptr;
+static lv_obj_t *s_title = nullptr, *s_details = nullptr, *s_logo, *s_bar;
 static bool      s_entered = false;   // a game was opened since the board started
 
 // Something happened in the game, or it was on the screen before.
@@ -104,6 +105,35 @@ static lv_obj_t *wide(lv_obj_t *box, const char *icon, const char *txt, int h, l
     return b;
 }
 
+// A bar above the logo while a new version waits. Tapping it opens the update.
+void ui_title_news()
+{
+    if (!s_title) return;
+    if (!ui_update_bar()) {
+        if (s_bar) { lv_obj_del(s_bar); s_bar = nullptr; }
+    } else {
+        if (!s_bar) {
+            s_bar = theme::button(s_title, "", 288, 32, [](lv_event_t *) { ui_sound_click(); ui_update_open(UpdatePage::GitHub); }, nullptr);
+            lv_obj_set_ext_click_area(s_bar, 6);
+            lv_obj_align(s_bar, LV_ALIGN_TOP_MID, 0, 6);
+            lv_obj_set_style_pad_all(s_bar, 0, 0);
+            lv_obj_set_style_radius(s_bar, theme::rad(14), 0);
+            lv_obj_set_style_border_width(s_bar, 2, 0);
+            lv_obj_set_style_border_color(s_bar, theme::accent(), 0);
+            lv_obj_set_style_text_font(lv_obj_get_child(s_bar, 0), &lv_font_montserrat_16, 0);
+        }
+        char t[48];
+        snprintf(t, sizeof t, LV_SYMBOL_DOWNLOAD "  Update available: %s", update_news());
+        lv_label_set_text(lv_obj_get_child(s_bar, 0), t);
+    }
+    lv_obj_align(s_logo, LV_ALIGN_TOP_MID, 0, !s_details ? 62 : s_bar ? 42 : 20);
+}
+
+lv_obj_t *ui_title_on_top()
+{
+    return s_title && !lv_obj_has_flag(s_title, LV_OBJ_FLAG_HIDDEN) && lv_obj_get_child(lv_layer_top(), -1) == s_title ? s_title : nullptr;
+}
+
 void ui_title_open()
 {
     ui_title_close();
@@ -118,7 +148,7 @@ void ui_title_open()
     lv_obj_add_flag(s_title, LV_OBJ_FLAG_CLICKABLE);
 
     const bool resume = ui_game_in_progress();
-    lv_obj_t *logo = lv_img_create(s_title);
+    lv_obj_t *logo = s_logo = lv_img_create(s_title);
     lv_img_set_src(logo, &img_logo);
     lv_obj_align(logo, LV_ALIGN_TOP_MID, 0, resume ? 20 : 62);
 
@@ -189,6 +219,7 @@ void ui_title_open()
         lv_obj_set_style_pad_column(b, 7, 0);
         lv_obj_set_style_text_font(lv_obj_get_child(b, 1), &lv_font_montserrat_16, 0);
     }
+    ui_title_news();
 }
 
 void ui_title_close()
@@ -196,7 +227,7 @@ void ui_title_close()
     ui_start_close();
     if (!s_title) return;
     lv_obj_del(s_title);
-    s_title = s_details = nullptr;
+    s_title = s_details = s_bar = nullptr;
     s_entered = true;
 }
 
@@ -228,4 +259,4 @@ void ui_title_hide(bool on)
     else lv_obj_clear_flag(s_title, LV_OBJ_FLAG_HIDDEN);
 }
 bool ui_title_is_open() { return s_title; }
-void ui_title_refresh() { if (s_title) { lv_obj_del(s_title); s_title = s_details = nullptr; ui_title_open(); } }
+void ui_title_refresh() { if (s_title) { lv_obj_del(s_title); s_title = s_details = s_bar = nullptr; ui_title_open(); } }
