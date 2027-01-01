@@ -411,6 +411,7 @@ bool wlan_scan_done() { return s_scan_done; }
 int  wlan_found_count() { return s_found_n; }
 const WlanNet *wlan_found(int i) { return i >= 0 && i < s_found_n ? &s_found[i] : nullptr; }
 
+int wlan_saved_count() { return s_st.count; }
 bool wlan_is_saved(const char *ssid) { return saved_index(ssid) >= 0; }
 
 void wlan_connect(const char *ssid, const char *pass, bool hidden)

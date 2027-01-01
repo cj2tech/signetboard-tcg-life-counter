@@ -60,7 +60,7 @@ The board remembers the seating for each number of players. To change it during 
 | Hold either half | Change by 5, again and again |
 | Tap a **counter** | [Change just that one](#changing-a-counter), right on the tile |
 | Tap a player's **name** | Open their [player panel](Player-Panel) |
-| Tap the round **menu button** between the tiles | Open [[Tools]] and [[Settings]] |
+| Tap the **D20 menu button** between the tiles | Open [[Tools]] and [[Settings]] |
 
 Every tile is turned to face its player. Poison, commander damage and other counters show
 as small badges on the tile. A crown next to the name marks the monarch.

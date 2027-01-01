@@ -48,6 +48,9 @@ On the **Change view** page:
 ![The Device tab and the battery warning](images/settings-device.png)
 
 - **Return to Title**: opens the [title page](Playing-a-Game#title-page). The game is kept.
+- **Wireless indicators**: what the outline around the menu button shows, and switches for the
+  banner, the status sounds and graying out players whose board is lost. See
+  [Wi-Fi and sync status](Linking-Boards#wi-fi-and-sync-status).
 - **Sound**: button sounds and volume.
 - **Brightness**: a darker screen makes the battery last longer.
 - **Auto dim**: lowers the light after 15 seconds to 5 minutes without a touch. The first tap
@@ -58,7 +61,15 @@ On the **Change view** page:
 - **Theme**: nineteen looks, each with its own colors, numbers and sounds (see below).
 - **About**: the version, license and credit.
 
-![All nineteen themes](images/themes.png)
+| Modern | Retro | Arcade | Neon Wave | Fantasy |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="images/theme-modern.png" alt="Modern" width="140"> | <img src="images/theme-retro.png" alt="Retro" width="140"> | <img src="images/theme-arcade.png" alt="Arcade" width="140"> | <img src="images/theme-neon-wave.png" alt="Neon Wave" width="140"> | <img src="images/theme-fantasy.png" alt="Fantasy" width="140"> |
+| **Code Rain** | **Glass** | **Gradient** | **Bubblegum** | **Light** |
+| <img src="images/theme-code-rain.png" alt="Code Rain" width="140"> | <img src="images/theme-glass.png" alt="Glass" width="140"> | <img src="images/theme-gradient.png" alt="Gradient" width="140"> | <img src="images/theme-bubblegum.png" alt="Bubblegum" width="140"> | <img src="images/theme-light.png" alt="Light" width="140"> |
+| **Dark** | **Stained Glass** | **Blood Moon** | **Deep Sea** | **Old Forest** |
+| <img src="images/theme-dark.png" alt="Dark" width="140"> | <img src="images/theme-stained-glass.png" alt="Stained Glass" width="140"> | <img src="images/theme-blood-moon.png" alt="Blood Moon" width="140"> | <img src="images/theme-deep-sea.png" alt="Deep Sea" width="140"> | <img src="images/theme-old-forest.png" alt="Old Forest" width="140"> |
+| **Blueprint** | **Artificer** | **Lava** | **Handheld** |  |
+| <img src="images/theme-blueprint.png" alt="Blueprint" width="140"> | <img src="images/theme-artificer.png" alt="Artificer" width="140"> | <img src="images/theme-lava.png" alt="Lava" width="140"> | <img src="images/theme-handheld.png" alt="Handheld" width="140"> |  |
 
 ### Lock and sleep
 

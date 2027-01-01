@@ -178,6 +178,12 @@ void ui_start_close();
 const lv_img_dsc_t *ui_menu_die();    // its picture (menu_die.cpp)
 void ui_die_colors(uint32_t c[5]);    // the theme's dice: body, face, edge, ink, bottom of a fade (tools.cpp)
 lv_point_t ui_menu_button_pos();
-bool ui_has_side_tiles();         // center of the round menu button (link badge)
+// Wi-Fi and sync on the game screen (net_status.cpp)
+void ui_net_build(lv_obj_t *scr, lv_point_t menu);   // the outline around the menu button
+lv_obj_t *ui_net_outline();       // nullptr without one
+void ui_net_tick(bool covered);   // covered: something is over the game
+void ui_net_picture(lv_obj_t *parent);   // Settings: which half is which
+void ui_net_picture_refresh();    // ... after session_set_outline()
+void ui_away_tick();              // players whose board is away turn gray (game_screen.cpp)
 lv_obj_t *ui_game_base();         // horizontal solo view: holds the whole game screen, 480 x 320 (then ui_rot_dirty()
                                   // after changes, and ui_menu_button_pos() is in there); nullptr = not turned

@@ -1,5 +1,5 @@
-// Link boards screens (Menu > Settings > Device > Link boards) and the small
-// link chip on the game screen. The link itself is net/link.cpp.
+// Link boards screens (Menu > Settings > Device > Link boards) and running
+// the link. What the game screen shows is net_status.cpp; the link itself is net/link.cpp.
 #include "ui.h"
 #include "theme.h"
 #include "touch_guard.h"
@@ -20,11 +20,6 @@ static uint8_t   s_pick_mask;          // "pick this board's players" selection
 enum Pick : uint8_t { PK_MENU, PK_FOCUS, PK_LIST };
 static Pick      s_pick;               // PG_SEAT step: the choices, the one player for Focus mode, or up to four players
 static bool      s_keep;               // hosting the game that was on: Start game keeps its scores
-static lv_obj_t *s_chip;
-static lv_obj_t *s_chip2;            // right half of the chip, the other side of the menu button
-static uint32_t  s_chip_full_until;
-static int       s_chip_boards = -1;
-static LinkStatus s_chip_status = LinkStatus::Off;
 
 static void show(Page p);
 
@@ -824,142 +819,6 @@ const char *ui_link_status_text()
     return buf;
 }
 
-// ---------------------------------------------------------------- chip
-
-// Top center of the game screen: the table and board count for a few
-// seconds after something changes, then just the link symbol. A warning
-// stays up while the host is lost.
-static void chip_tap_cb(lv_event_t *) {}
-
-static void chip_update()
-{
-    LinkStatus ls = link_status();
-    bool on = ls == LinkStatus::Hosting || ls == LinkStatus::Linked || ls == LinkStatus::Lost || ls == LinkStatus::Joining;
-    // Horizontal solo view: part of the turned game screen, so it is made again with that
-    static lv_obj_t *base;
-    lv_obj_t *const now_base = ui_game_base();
-    if (now_base != base) {
-        if (s_chip) lv_obj_del(s_chip);
-        if (s_chip2) lv_obj_del(s_chip2);
-        base = now_base;
-    }
-    // What is on the screen; the turned one is only drawn again when it changes
-    static uint32_t drawn;
-    auto draw = [&](uint32_t what) {
-        if (!base) { drawn = 0; return; }
-        if (what == drawn) return;
-        drawn = what;
-        ui_rot_dirty(base);
-    };
-    if (!on || s_root || ui_menu_is_open() || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open() || ui_match_is_open() || ui_people_asks() || ui_planes_is_open() || ui_kingdom_is_open()) {   // would cover the pick's banner
-        if (s_chip) lv_obj_add_flag(s_chip, LV_OBJ_FLAG_HIDDEN);
-        if (s_chip2) lv_obj_add_flag(s_chip2, LV_OBJ_FLAG_HIDDEN);
-        draw(1);
-        return;
-    }
-    if (!s_chip) {
-        s_chip = lv_obj_create(base ? base : lv_layer_sys());
-        lv_obj_add_event_cb(s_chip, [](lv_event_t *) { s_chip = nullptr; }, LV_EVENT_DELETE, nullptr);
-        drawn = 0;
-        theme::plain(s_chip);
-        lv_obj_add_event_cb(s_chip, chip_tap_cb, LV_EVENT_CLICKED, nullptr);
-        lv_obj_set_size(s_chip, LV_SIZE_CONTENT, 26);
-        lv_obj_set_style_pad_hor(s_chip, 9, 0);
-        lv_obj_set_style_radius(s_chip, 13, 0);
-        lv_obj_set_style_bg_color(s_chip, lv_color_black(), 0);
-        lv_obj_set_style_bg_opa(s_chip, LV_OPA_60, 0);
-        lv_obj_t *l = lv_label_create(s_chip);
-        lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
-        lv_obj_center(l);
-    }
-    int boards = link_boards();
-    uint32_t t = lv_tick_get();
-    if (ls != s_chip_status || boards != s_chip_boards) {
-        s_chip_status = ls;
-        s_chip_boards = boards;
-        s_chip_full_until = t + 4000;
-    }
-    int waiting = 0;
-    bool full = waiting || ls == LinkStatus::Lost || ls == LinkStatus::Joining || (int32_t)(s_chip_full_until - t) > 0;
-    char buf[48], buf2[24] = "";
-    lv_color_t c = lv_color_hex(0x7CE38B);
-    if (waiting) {   // host: a board joined mid-game; tap to seat it
-        snprintf(buf, sizeof buf, LV_SYMBOL_BELL "  %d board%s waiting  -  tap to seat", waiting, waiting == 1 ? "" : "s");
-        c = lv_color_hex(0xFFB020);
-    } else if (ls == LinkStatus::Lost) {
-        snprintf(buf, sizeof buf, LV_SYMBOL_WARNING " Host lost");
-        snprintf(buf2, sizeof buf2, "Reconnecting...");
-        c = lv_color_hex(0xFFB020);
-    } else if (ls == LinkStatus::Joining) {
-        snprintf(buf, sizeof buf, LV_SYMBOL_REFRESH " Joining");
-        snprintf(buf2, sizeof buf2, "Table %d...", link_code());
-    } else {
-        snprintf(buf, sizeof buf, LV_SYMBOL_REFRESH " Table %d", link_code());
-        snprintf(buf2, sizeof buf2, "%d board%s", boards, boards == 1 ? "" : "s");
-    }
-    lv_obj_t *l = lv_obj_get_child(s_chip, 0);
-    if (waiting) lv_obj_add_flag(s_chip, LV_OBJ_FLAG_CLICKABLE);
-    else lv_obj_clear_flag(s_chip, LV_OBJ_FLAG_CLICKABLE);
-    if (!s_chip2) {
-        s_chip2 = lv_obj_create(base ? base : lv_layer_sys());
-        lv_obj_add_event_cb(s_chip2, [](lv_event_t *) { s_chip2 = nullptr; }, LV_EVENT_DELETE, nullptr);
-        theme::plain(s_chip2);
-        lv_obj_clear_flag(s_chip2, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_size(s_chip2, LV_SIZE_CONTENT, 26);
-        lv_obj_set_style_pad_hor(s_chip2, 9, 0);
-        lv_obj_set_style_radius(s_chip2, 13, 0);
-        lv_obj_set_style_bg_color(s_chip2, lv_color_black(), 0);
-        lv_obj_set_style_bg_opa(s_chip2, LV_OPA_70, 0);
-        lv_obj_t *l2 = lv_label_create(s_chip2);
-        lv_obj_set_style_text_font(l2, lv_obj_get_style_text_font(l, 0), 0);
-        lv_obj_center(l2);
-    }
-    if (full) {   // for a few seconds: two halves either side of the menu button, on the line
-                  // between the tiles, so it never covers a name plate
-        lv_point_t m = ui_menu_button_pos();
-        if (strcmp(lv_label_get_text(l), buf)) lv_label_set_text(l, buf);
-        lv_obj_t *l2 = lv_obj_get_child(s_chip2, 0);
-        if (strcmp(lv_label_get_text(l2), buf2)) lv_label_set_text(l2, buf2);
-        lv_obj_set_style_text_color(l2, c, 0);
-        lv_obj_set_style_text_color(l, c, 0);
-        lv_obj_set_size(s_chip, LV_SIZE_CONTENT, 26);
-        lv_obj_set_style_pad_hor(s_chip, 9, 0);
-        lv_obj_set_style_radius(s_chip, 13, 0);
-        lv_obj_set_style_bg_color(s_chip, lv_color_black(), 0);
-        lv_obj_set_style_bg_opa(s_chip, LV_OPA_70, 0);
-        lv_obj_set_style_border_width(s_chip, 0, 0);
-        lv_obj_update_layout(s_chip);
-        lv_obj_update_layout(s_chip2);
-        int gap = 23 + 6 + (session_game().planechase() || session_game().bounty_on() || session_game().archenemy() ? 40 : 0);   // menu button radius + space (and the plane button)
-        int x1 = m.x - gap - lv_obj_get_width(s_chip), x2 = m.x + gap;
-        // Sideways tiles keep their name plates at the screen's left and right edges (about 40 px):
-        // if a half would reach one, stack the halves above and below the button instead.
-        int edge = ui_has_side_tiles() ? 48 : 2;
-        if (x1 >= edge && x2 + lv_obj_get_width(s_chip2) <= (base ? lv_obj_get_width(base) : LV_HOR_RES) - edge) {
-            lv_obj_align(s_chip, LV_ALIGN_TOP_LEFT, x1, m.y - 13);
-            lv_obj_align(s_chip2, LV_ALIGN_TOP_LEFT, x2, m.y - 13);
-        } else {
-            lv_obj_align(s_chip, LV_ALIGN_TOP_LEFT, m.x - lv_obj_get_width(s_chip) / 2, m.y - gap - 26);
-            lv_obj_align(s_chip2, LV_ALIGN_TOP_LEFT, m.x - lv_obj_get_width(s_chip2) / 2, m.y + gap);
-        }
-        lv_obj_clear_flag(s_chip2, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_add_flag(s_chip2, LV_OBJ_FLAG_HIDDEN);      // then a small green dot on the menu button's edge
-        if (lv_label_get_text(l)[0]) lv_label_set_text(l, "");
-        lv_point_t m = ui_menu_button_pos();
-        lv_obj_set_size(s_chip, 12, 12);
-        lv_obj_set_style_pad_hor(s_chip, 0, 0);
-        lv_obj_set_style_radius(s_chip, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_color(s_chip, c, 0);
-        lv_obj_set_style_bg_opa(s_chip, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_color(s_chip, lv_color_black(), 0);
-        lv_obj_set_style_border_width(s_chip, 2, 0);
-        lv_obj_align(s_chip, LV_ALIGN_TOP_LEFT, m.x + 11, m.y - 23);
-    }
-    lv_obj_clear_flag(s_chip, LV_OBJ_FLAG_HIDDEN);
-    draw(2u | (uint32_t)full << 2 | (uint32_t)ls << 3 | (uint32_t)boards << 8 | (uint32_t)link_code() << 16);
-}
-
 // ---------------------------------------------------------------- tick
 
 static void link_timer_cb(lv_timer_t *)
@@ -998,7 +857,9 @@ static void link_timer_cb(lv_timer_t *)
         }
     }
     if (pick) ui_pick_from_link();
-    chip_update();
+    ui_away_tick();
+    ui_net_tick(s_root || ui_menu_is_open() || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open() || ui_match_is_open()
+                || ui_people_asks() || ui_planes_is_open() || ui_kingdom_is_open());   // would cover the pick's banner
 }
 
 void ui_link_init()

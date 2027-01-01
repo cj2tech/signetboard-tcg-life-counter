@@ -115,7 +115,7 @@ static void box_show(int level, int pct)
 
 // ---------------------------------------------------------------- badge
 
-// Top left of the menu button; the link dot has the top right.
+// Top left of the menu button.
 static void badge_update(int pct)
 {
     // Its look only steps back once the level is well clear, so it never flickers

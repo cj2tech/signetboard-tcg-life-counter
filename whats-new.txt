@@ -1,1 +1,1 @@
-Changed: The D20 menu button now has the colors of each theme's dice [[Settings]]
+Changed: New Wi-Fi and sync status on the game screen: outline, banner, sounds and gray players [[Linking-Boards]]

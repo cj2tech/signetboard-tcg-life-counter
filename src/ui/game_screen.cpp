@@ -76,6 +76,8 @@ struct Tile {
     int16_t  delta_sum;
     uint32_t delta_t;
     int      shown_out;     // -1 unknown
+    uint8_t  shown_gray;
+    lv_color_t name_color;
     lv_obj_t *out;               // player is out: skull and crossbones instead of the life total and badges
     bool      peek;              // out, but - / + was just tapped: the life total shows for a moment
     lv_obj_t *flash;             // red flash over the tile when they go out
@@ -94,7 +96,7 @@ static lv_obj_t *s_undo_ring;
 static uint32_t  s_undo_until;          // undo button shows until this tick
 static uint32_t  s_undo_len;            // full countdown length, ms
 static constexpr int MENU_D = 46, MENU_DH = 52, UNDO_D = 42;   // center button sizes (the menu button is a D20, a bit taller than wide)
-static lv_obj_t *s_menu_btn;     // for the link badge
+static lv_obj_t *s_menu_btn;     // for the battery badge
 static lv_obj_t *s_base;         // horizontal solo view: the turned box everything is in, else nullptr
 static lv_obj_t *s_strip;        // in there: covers the bar, to draw it again
 lv_obj_t *ui_game_base() { return s_base; }
@@ -105,12 +107,6 @@ lv_point_t ui_menu_button_pos()
     lv_area_t a;
     lv_obj_get_coords(s_menu_btn, &a);
     return {(lv_coord_t)((a.x1 + a.x2) / 2), (lv_coord_t)((a.y1 + a.y2) / 2)};
-}
-// True when a sideways tile is on screen (its name plate runs along a screen edge).
-bool ui_has_side_tiles()
-{
-    for (int i = 0; i < s_tile_count; i++) if (s_tiles[i].slot.rot == 90 || s_tiles[i].slot.rot == 270) return true;
-    return false;
 }
 static constexpr int UNDO_RING = UNDO_D + 10;    // undo button plus its countdown ring
 static lv_area_t s_avoid[3];            // screen areas of the center buttons: menu, undo, plane
@@ -142,6 +138,35 @@ static uint8_t  s_flash_wait;             // flash still to come (a menu or pane
 static uint32_t s_flash_t[MAX_PLAYERS];   // when the flash started, 0 = none
 
 static bool shows_out(int p) { return (s_out >> p & 1) && session_game().is_out(p); }
+
+// ---------------------------------------------------------------- players whose board is away
+
+// Linked boards: the tile of a player whose board can't be reached fades to gray,
+// and the name becomes what is wrong, until it is back.
+static constexpr uint32_t AWAY_FADE_MS = 500, AWAY_FRAME_MS = 50;
+struct AwayLook {
+    LinkAway now, text;      // as it is, and what the name says (changes halfway the fade)
+    uint32_t since;
+    bool     fading;
+    uint8_t  gray, gray_from, name_opa;
+};
+static AwayLook s_away[MAX_PLAYERS];
+
+static lv_color_t away_mix(int player, lv_color_t c, uint32_t gray = 0x50555A)
+{
+    const uint8_t k = s_away[player].gray;
+    return k ? lv_color_mix(lv_color_hex(gray), c, k) : c;
+}
+static lv_opa_t away_opa(int player) { return (lv_opa_t)(255 - s_away[player].gray * 110 / 255); }   // counters and signs
+static lv_color_t away_color(LinkAway a)
+{
+    const bool l = theme::light();
+    return lv_color_hex(a == LinkAway::Quiet ? (l ? 0xB05A00 : 0xFFB020) : l ? 0xC62828 : 0xFF6B6B);
+}
+static const char *away_text(LinkAway a, bool small)
+{
+    return a == LinkAway::Quiet ? (small ? "Lost" : "Reconnecting...") : a == LinkAway::Gone ? (small ? "Offline" : "Disconnected") : "Left";
+}
 
 // ---------------------------------------------------------------- best of 3: games won
 
@@ -778,6 +803,7 @@ static void build_tile(lv_obj_t *board, int idx, const Slot &s)
         lv_obj_set_style_bg_opa(head, LV_OPA_COVER, 0);
         lv_obj_set_style_text_color(t.name, theme::on(c), 0);
     }
+    t.name_color = lv_obj_get_style_text_color(t.name, 0);
     lv_label_set_long_mode(t.name, LV_LABEL_LONG_DOT);
     lv_obj_set_style_max_width(t.name, head_w - 8 - 2 * lv_obj_get_style_border_width(head, 0), 0);
     t.head = head;
@@ -1490,6 +1516,7 @@ static void refresh_level()
 static void build_center(lv_obj_t *scr, lv_point_t menu, lv_point_t undo)
 {
     s_level = nullptr;
+    ui_net_build(scr, menu);
     // Undo: an orange button inside a ring that empties as time runs out.
     const int RING = UNDO_RING;
     s_undo_btn = lv_obj_create(scr);
@@ -1588,15 +1615,21 @@ static void refresh_tile(Tile &t)
     const Player &p = g.player(t.player);
     bool out = shows_out(t.player);
 
-    if (t.shown_out != (int)out) {
+    const AwayLook &aw = s_away[t.player];
+    if (t.shown_out != (int)out || t.shown_gray != aw.gray) {
         t.shown_out = out;
+        t.shown_gray = aw.gray;
+        const lv_color_t col = away_mix(t.player, theme::player(p.color)), dark = away_mix(t.player, theme::player_dark(p.color), 0x35383C);
+        lv_obj_set_style_opa(t.status, away_opa(t.player), 0);
+        lv_obj_set_style_opa(t.minus, away_opa(t.player), 0);
+        lv_obj_set_style_opa(t.plus, away_opa(t.player), 0);
         // Outline look: a very dark tint of the player color (black when out)
         lv_obj_set_style_bg_color(t.box, theme::mono() ? (theme::light() ? lv_color_hex(out ? 0xDFDFDF : 0xFFFFFF) : lv_color_black())   // pure white / black (user)
-                                       : theme::outline() ? (out ? lv_color_black() : theme::dark_tint(theme::player(p.color)))
-                                       : out ? theme::player_dark(p.color) : theme::player(p.color), 0);
-        if (!theme::outline()) theme::paint(t.box, out ? theme::player_dark(p.color) : theme::player(p.color));
+                                       : theme::outline() ? (out ? lv_color_black() : theme::dark_tint(col))
+                                       : out ? dark : col, 0);
+        if (!theme::outline()) theme::paint(t.box, out ? dark : col);
         t.shown_frame = -1;   // outline look: frame color follows out/in
-        lv_obj_set_style_text_color(t.life, out ? theme::bad() : theme::outline() ? theme::num_color(theme::player(p.color)) : theme::text(), 0);
+        lv_obj_set_style_text_color(t.life, away_mix(t.player, out ? theme::bad() : theme::outline() ? theme::num_color(theme::player(p.color)) : theme::text(), 0xA6A8AC), 0);
     }
     // 7-8 players: tiles are small, so default names shorten to "P 3"
     char nm[NAME_LEN + 1];
@@ -1610,6 +1643,11 @@ static void refresh_tile(Tile &t)
         else lv_obj_add_flag(t.arch, LV_OBJ_FLAG_HIDDEN);
         if (role_name(t.player, true)) snprintf(nm, sizeof(nm), "%s", ROLE_CARDS[(int)g.role(t.player)].name);
     }
+    const bool away = aw.text != LinkAway::No;
+    if (away) snprintf(nm, sizeof(nm), "%s", away_text(aw.text, true));      // the long one below, if it fits
+    const bool plate = theme::mono() && g.pairs();      // the plate has the team's color
+    lv_obj_set_style_text_color(t.name, away && !plate ? away_color(aw.text) : t.name_color, 0);
+    lv_obj_set_style_text_opa(t.name, aw.fading ? aw.name_opa : LV_OPA_COVER, 0);
     if (strcmp(lv_label_get_text(t.name), nm)) lv_label_set_text(t.name, nm);
     // Tapping - or + on a player who is out shows the life total until the taps settle.
     if (!out) t.peek = false;
@@ -1662,7 +1700,7 @@ static void refresh_tile(Tile &t)
         t.active = active;
         t.shown_frame = 1;
         // Active turn: white frame. Otherwise the theme's tile frame, if any.
-        lv_obj_set_style_border_color(t.box, active ? theme::active_frame() : out && theme::outline() ? theme::player_dark(p.color) : theme::tile_frame(p.color), 0);
+        lv_obj_set_style_border_color(t.box, active ? theme::active_frame() : away_mix(t.player, out && theme::outline() ? theme::player_dark(p.color) : theme::tile_frame(p.color), 0x6E7378), 0);
         lv_obj_set_style_border_width(t.box, active ? 4 : theme::tile_frame_width(), 0);
     }
     // the active frame (border) takes room on both sides of the line
@@ -1850,6 +1888,17 @@ static void refresh_tile(Tile &t)
         if (lv_obj_get_style_text_font(t.name, 0) != f) lv_obj_set_style_text_font(t.name, f, 0);
     }
     lv_obj_set_style_max_width(t.name, name_w, 0);
+    if (away) {
+        const lv_font_t *const fonts[2] = {&lv_font_montserrat_18, &lv_font_montserrat_14};
+        for (int i = t.head_h > 26 ? 0 : 1; i < 2; i++) {
+            lv_point_t nsz;
+            lv_txt_get_size(&nsz, away_text(aw.text, false), fonts[i], 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            if (nsz.x > name_w) continue;
+            lv_obj_set_style_text_font(t.name, fonts[i], 0);
+            lv_label_set_text(t.name, away_text(aw.text, false));
+            break;
+        }
+    }
 
     if (p.life != t.shown_life || !lv_label_get_text(t.life)[0]) {
         if (lv_label_get_text(t.life)[0]) {      // not the first draw: show the change
@@ -1935,12 +1984,13 @@ static void refresh_others()
         Other &o = s_others[i];
         const Player &p = g.player(o.player);
         const bool out = shows_out(o.player), active = turns_on() && g.has_turn(o.player);
-        const lv_color_t col = out ? theme::player_dark(p.color) : theme::player(p.color);
+        const AwayLook &aw = s_away[o.player];
+        const lv_color_t col = away_mix(o.player, out ? theme::player_dark(p.color) : theme::player(p.color));
         if (theme::mono()) lv_obj_set_style_bg_color(o.box, theme::light() ? lv_color_hex(out ? 0xDFDFDF : 0xFFFFFF) : lv_color_black(), 0);
         else if (theme::outline()) lv_obj_set_style_bg_color(o.box, out ? lv_color_black() : theme::dark_tint(col), 0);
         else theme::paint(o.box, col);
         const int bw = active ? (o.w > 55 ? 3 : 2) : LV_MIN(theme::tile_frame_width(), 2);
-        lv_obj_set_style_border_color(o.box, active ? theme::active_frame() : out && theme::outline() ? theme::player_dark(p.color) : theme::tile_frame(p.color), 0);
+        lv_obj_set_style_border_color(o.box, active ? theme::active_frame() : away_mix(o.player, out && theme::outline() ? theme::player_dark(p.color) : theme::tile_frame(p.color), 0x6E7378), 0);
         lv_obj_set_style_border_width(o.box, bw, 0);
         const int in = o.w - 2 * bw - 2;
         char nm[NAME_LEN + 1];
@@ -1963,7 +2013,9 @@ static void refresh_others()
         snprintf(life, sizeof(life), "%d", p.life);
         const lv_font_t *f = others_font(life, plain ? in : o.w - 8, plain);
         lv_obj_set_style_text_font(o.life, f, 0);
-        lv_obj_set_style_text_color(o.life, theme::outline() ? theme::num_color(col) : theme::text(), 0);
+        lv_obj_set_style_text_color(o.life, away_mix(o.player, theme::outline() ? theme::num_color(theme::player(p.color)) : theme::text(), 0xA6A8AC), 0);
+        lv_obj_set_style_text_color(o.name, aw.text == LinkAway::No ? theme::text() : away_color(aw.text), 0);   // no room for words here
+        lv_obj_set_style_text_opa(o.name, aw.fading ? aw.name_opa : LV_OPA_COVER, 0);
         lv_label_set_text(o.life, life);
         lv_obj_update_layout(o.box);
         // Names at the same height in every box, the digits in the middle of what is left
@@ -2023,6 +2075,36 @@ void ui_refresh_all()
     ui_player_panel_refresh();
     refresh_level();
     ui_planes_refresh();
+}
+
+// Every 20 ms: starts and runs the fades of players whose board comes or goes.
+void ui_away_tick()
+{
+    static uint32_t last;
+    const uint32_t now = lv_tick_get();
+    if (now - last < AWAY_FRAME_MS) return;
+    last = now;
+    uint8_t changed = 0;
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        AwayLook &a = s_away[i];
+        const LinkAway is = session_status_on(STATUS_GRAY) ? link_away(i) : LinkAway::No;
+        if (is != a.now) {
+            a.now = is;
+            a.since = now;
+            a.gray_from = a.gray;
+            a.fading = true;
+        }
+        if (!a.fading) continue;
+        const float x = LV_MIN(1.0f, (float)(now - a.since) / AWAY_FADE_MS), k = x * x * (3 - 2 * x);
+        a.gray = (uint8_t)(a.gray_from + ((a.now == LinkAway::No ? 0 : 255) - a.gray_from) * k);
+        if (x >= 0.5f) a.text = a.now;
+        a.name_opa = (uint8_t)(a.text == a.now ? 255 * LV_MAX(0.0f, 2 * k - 1) : 255 * LV_MAX(0.0f, 1 - 2 * k));
+        if (x >= 1) a.fading = false;
+        changed |= (uint8_t)(1 << i);
+    }
+    if (!changed) return;
+    for (int i = 0; i < s_tile_count; i++) if (changed >> s_tiles[i].player & 1) refresh_tile(s_tiles[i]);
+    refresh_others();
 }
 
 // ---------------------------------------------------------------- monarch / initiative steal
@@ -2640,11 +2722,12 @@ static void pick_build()
     lv_obj_set_size(s_pick_layer, SCR_W, SCR_H);
     lv_obj_add_flag(s_pick_layer, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(s_pick_layer, pick_tap_cb, LV_EVENT_CLICKED, nullptr);
-    // Dims go over the tiles, under the center buttons: the menu button is never
+    // Dims go over the tiles, under the center buttons and the outline: the menu button is never
     // dimmed. One per player, or one for everything if not all players are here.
     for (int i = 0; i < (s_pick_tiles ? s_tile_count : 1); i++) {
-        lv_obj_t *d = lv_obj_create(lv_obj_get_parent(s_undo_btn));
-        lv_obj_move_to_index(d, lv_obj_get_index(s_undo_btn));
+        lv_obj_t *const above = ui_net_outline() ? ui_net_outline() : s_undo_btn;
+        lv_obj_t *d = lv_obj_create(lv_obj_get_parent(above));
+        lv_obj_move_to_index(d, lv_obj_get_index(above));
         theme::plain(d);
         lv_obj_set_style_bg_color(d, lv_color_black(), 0);
         lv_obj_clear_flag(d, LV_OBJ_FLAG_CLICKABLE);

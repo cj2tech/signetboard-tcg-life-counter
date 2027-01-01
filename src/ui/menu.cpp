@@ -1056,6 +1056,18 @@ static void build_lock_rows(lv_obj_t *tab)
     lock_dropdown(tab, "Sleep after lock", "15 min\n30 min\n45 min\n1 hour\n2 hours\nNever", sel, 100, lock_time_cb);
 }
 
+static void outline_cb(lv_event_t *e)
+{
+    session_set_outline((MenuOutline)lv_dropdown_get_selected(lv_event_get_target(e)));
+    ui_net_picture_refresh();
+}
+
+static void status_cb(lv_event_t *e)
+{
+    session_set_status((uint8_t)(uintptr_t)lv_event_get_user_data(e), lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED));
+    ui_sound_click();
+}
+
 static void about_cb(lv_event_t *) { ui_sound_click(); ui_about_open(); }
 
 static void build_settings_tab(lv_obj_t *tab)
@@ -1063,6 +1075,24 @@ static void build_settings_tab(lv_obj_t *tab)
     const Settings &st = session_settings();
     theme::button(tab, "Return to Title", lv_pct(100), 48, title_cb, nullptr);
     lv_obj_t *page = tab;
+    tab = section(page, "WIRELESS INDICATORS");
+    lv_obj_t *ol = lv_obj_create(tab);           // the outline and its picture: a gray box of their own (user)
+    theme::plain(ol);
+    lv_obj_set_size(ol, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(ol, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_hor(ol, 8, 0);
+    lv_obj_set_style_pad_bottom(ol, 6, 0);
+    lv_obj_set_style_radius(ol, theme::rad(8), 0);
+    lv_obj_set_style_bg_color(ol, theme::surface_hi(), 0);
+    lv_obj_set_style_bg_opa(ol, LV_OPA_COVER, 0);
+    theme::trim(ol);
+    theme::no_gloss(ol);
+    lv_obj_t *od = lock_dropdown(ol, "Outline", "Wi-Fi + Sync\nWi-Fi\nSync\nOff", (int)session_outline(), 150, outline_cb);
+    lv_obj_set_style_bg_color(od, theme::bg(), 0);      // stands out from the gray
+    ui_net_picture(ol);
+    ui_switch_row(tab, "Banner", session_status_on(STATUS_BANNER), status_cb, STATUS_BANNER);
+    ui_switch_row(tab, "Status sounds", session_status_on(STATUS_SOUNDS), status_cb, STATUS_SOUNDS);
+    ui_switch_row(tab, "Gray out lost players", session_status_on(STATUS_GRAY), status_cb, STATUS_GRAY);
     tab = section(page, "SOUND");
     switch_row(tab, "Button sounds", st.sound, sound_cb);
     slider_row(tab, "Volume", st.volume, 0, volume_cb);

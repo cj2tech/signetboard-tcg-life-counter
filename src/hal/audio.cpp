@@ -438,6 +438,11 @@ void audio_alert()
 void audio_chime() { audio_boot(); }
 
 void audio_coin() { voiced(0, 0, V_COIN); }
+void audio_linked()     // knock-knock, and the door opens
+{
+    bell(392, 90); voiced(0, 50, V_SINE); bell(392, 90); voiced(0, 30, V_SINE); bell(523, 300);
+}
+void audio_lost() { bell(392, 120); voiced(0, 50, V_SINE); bell(262, 350); }
 void audio_out()  { voiced(0, 0, V_DEATH); }
 
 void audio_treasure()   // bell chimes E5 B4 E5 A5 (the user picked this one)

@@ -77,6 +77,18 @@ enum class SoloTurn : uint8_t { Upright, Left, Right };   // the way the board i
 SoloTurn session_solo_turn();
 void session_set_solo_turn(SoloTurn t);
 
+// What the game screen shows about Wi-Fi and sync (ui/net_status.cpp). Also saved apart from Settings.
+enum class MenuOutline : uint8_t { Both, Wifi, Sync, Off };   // Both = default: a half each
+struct StatusSettings {
+    uint8_t outline;     // a MenuOutline
+    uint8_t off;         // STATUS_* switched off; 0 = all on (default)
+};
+enum : uint8_t { STATUS_BANNER = 1, STATUS_SOUNDS = 2, STATUS_GRAY = 4 };   // GRAY: players whose board is away
+MenuOutline session_outline();
+bool session_status_on(uint8_t what);
+void session_set_outline(MenuOutline o);
+void session_set_status(uint8_t what, bool on);
+
 // Players this board shows in its view, in seat order (Single: 1, Duo: 2, ...). Returns the count.
 // players: as if the game had that many (0 = as many as it has).
 int  session_view_players(uint8_t *out, int players = 0);

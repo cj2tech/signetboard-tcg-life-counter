@@ -21,4 +21,6 @@ void audio_chime();   // = audio_boot()
 void audio_fanfare(); // cartoon royal fanfare: someone became the monarch
 void audio_treasure();// bell chimes: someone took the initiative
 void audio_coin();    // coin toss: flick, ring, landing (cut short by any newer sound)
+void audio_linked();  // Wi-Fi or linked boards: connected
+void audio_lost();    // ... and lost, or needs the user
 void audio_out();     // death bell: a player is out of the game (cut short by any newer sound)

@@ -15,7 +15,7 @@ using namespace game;
 
 static constexpr uint16_t MAGIC   = 0x4B4C;   // "LK"
 static constexpr uint8_t  VERSION = 2;   // 2: channel in every packet
-enum : uint8_t { P_BEACON = 1, P_HELLO = 2, P_CMD = 3, P_COPY = 4, P_BYE = 5, P_PROBE = 6, P_MOVE = 7, P_PICK = 8, P_END = 9, P_RESULT = 10 };
+enum : uint8_t { P_BEACON = 1, P_HELLO = 2, P_CMD = 3, P_COPY = 4, P_BYE = 5, P_PROBE = 6, P_MOVE = 7, P_PICK = 8, P_END = 9, P_RESULT = 10, P_AWAY = 11 };
 
 #pragma pack(push, 1)
 struct Hdr {
@@ -37,6 +37,10 @@ struct Result {         // any board: who won (older firmware ignores it)
     Hdr      h;
     uint32_t game_id;
     uint8_t  winners;   // bit per player, 0 = a draw
+};
+struct Away {           // host: LinkAway of each player, while one is away (older firmware ignores it)
+    Hdr      h;
+    uint8_t  player[MAX_PLAYERS];
 };
 struct Beacon {         // host, once a second
     Hdr      h;
@@ -157,6 +161,16 @@ static Result   s_result;
 static uint8_t  s_result_left = 0;
 static uint32_t s_last_result = 0;
 static constexpr uint32_t RESULT_MS = 250;
+
+// players whose board is away
+static uint8_t  s_away[MAX_PLAYERS];      // LinkAway; joined board: as the host says
+static uint8_t  s_gone[MAX_PLAYERS];      // host: Gone or Left, until the board is back, another one joins for the player, or a new game
+static uint32_t s_gone_id[MAX_PLAYERS];   // ... and the board
+static uint32_t s_gone_game = 0;
+static uint8_t  s_new_slots = 0;          // host: boards that just joined, bits
+static uint8_t  s_away_left = 0;          // host: times to tell it again soon
+static uint32_t s_away_at = 0;            // last told (host), last heard (joined)
+static bool     s_host_left = false;      // joined: the host said goodbye
 
 // joined board
 static uint32_t s_host_id = 0, s_host_seen = 0, s_last_hello = 0, s_last_resend = 0;
@@ -628,6 +642,56 @@ static int slot_of(uint32_t id)
     return -1;
 }
 
+static uint8_t all_players() { return (uint8_t)((1 << session_game().num_players()) - 1); }
+
+// Host: a board is out of the table. Its players stay marked.
+static void board_out(int sl, LinkAway how)
+{
+    Seat &st = s_roster.slot[sl];
+    if (s_roster.started)
+        for (int p = 0; p < MAX_PLAYERS; p++)
+            if (st.mask & all_players() & (1 << p)) { s_gone[p] = (uint8_t)how; s_gone_id[p] = st.id; }
+    s_gone_game = session_game().state().game_id;
+    st.id = 0;
+    s_dirty = true;
+    s_events |= LINK_EV_STATUS;
+}
+
+static void send_away()
+{
+    Away p{};
+    hdr(p.h, P_AWAY);
+    memcpy(p.player, s_away, sizeof p.player);
+    link_hw_send(&p, sizeof p);
+    s_away_at = now();
+    if (s_away_left) s_away_left--;
+}
+
+// Host: who is away now, and telling the others. After split_players().
+static void away_tick()
+{
+    const uint32_t t = now();
+    if (s_gone_game != session_game().state().game_id) memset(s_gone, 0, sizeof s_gone);
+    uint8_t a[MAX_PLAYERS] = {};
+    for (int i = 1; i < LINK_MAX_BOARDS; i++) {
+        const Seat &st = s_roster.slot[i];
+        if (!st.id) continue;
+        for (int p = 0; p < MAX_PLAYERS; p++) {
+            if (!(st.mask & all_players() & (1 << p))) continue;
+            if (s_new_slots & (1 << i)) s_gone[p] = 0;
+            if (s_roster.started && t - s_seen[i] > HOST_LOST_MS) a[p] = (uint8_t)LinkAway::Quiet;
+        }
+    }
+    s_new_slots = 0;
+    bool any = false;
+    for (int p = 0; p < MAX_PLAYERS; p++) {
+        if (s_gone[p]) a[p] = s_gone[p];
+        any |= a[p] != 0;
+    }
+    if (memcmp(a, s_away, sizeof a)) { memcpy(s_away, a, sizeof a); s_away_left = 4; }
+    if (link_boards() > 1 && ((s_away_left && t - s_away_at >= AGAIN_MS) || (any && t - s_away_at >= IDLE_COPY_MS))) send_away();
+}
+
 static void host_hello(const Hello &p)
 {
     int sl = slot_of(p.h.from);
@@ -637,6 +701,8 @@ static void host_hello(const Hello &p)
         if (sl < 0) return;   // table full
         memset(&s_roster.slot[sl], 0, sizeof(Seat));
         s_roster.slot[sl].id = p.h.from;
+        s_new_slots |= (uint8_t)(1 << sl);
+        for (int k = 0; k < MAX_PLAYERS; k++) if (s_gone[k] && s_gone_id[k] == p.h.from) s_gone[k] = 0;   // back
         s_dirty = true;
         s_events |= LINK_EV_STATUS;
     }
@@ -714,11 +780,7 @@ static void host_tick()
     uint32_t t = now();
     if (s_pick_len && t - s_pick.start_ms >= s_pick_len) s_pick_len = 0;
     for (int i = 1; i < LINK_MAX_BOARDS; i++)
-        if (s_roster.slot[i].id && t - s_seen[i] > BOARD_GONE_MS) {   // switched off or walked away
-            s_roster.slot[i].id = 0;
-            s_dirty = true;
-            s_events |= LINK_EV_STATUS;
-        }
+        if (s_roster.slot[i].id && t - s_seen[i] > BOARD_GONE_MS) board_out(i, LinkAway::Gone);   // switched off or walked away
     if (s_roster.turns != session_settings().turns) s_dirty = true;
     if (s_wifi_was_on && !wlan_enabled()) s_survey_want = true;   // Wi-Fi switched off: free to pick again
     s_wifi_was_on = wlan_enabled();
@@ -727,6 +789,7 @@ static void host_tick()
     tune();
     roster_host_self();
     split_players();
+    away_tick();
     apply_names();
     show_share(s_roster.slot[0].mask);
     if (t - s_last_beacon >= BEACON_MS) send_beacon();
@@ -967,6 +1030,10 @@ static void reset_all()
     memset(&s_pick, 0, sizeof s_pick);
     s_pick_len = 0;
     s_result_left = 0;
+    memset(s_away, 0, sizeof s_away);
+    memset(s_gone, 0, sizeof s_gone);
+    s_new_slots = s_away_left = 0;
+    s_host_left = false;
     memset(s_wifi_on, 0, sizeof s_wifi_on);
     memset(s_wifi_want, 0, sizeof s_wifi_want);
 }
@@ -1077,7 +1144,8 @@ void link_stop()
     if (s_radio && s_status != LinkStatus::Off && s_status != LinkStatus::Searching) {
         Hdr h;
         hdr(h, P_BYE);
-        link_hw_send(&h, sizeof(h));
+        for (int i = 0; i < 3; i++) link_hw_send(&h, sizeof(h));   // a table that misses it waits 10 s for this board
+        link_hw_flush();
     }
     end_survey();
     radio_off();
@@ -1128,13 +1196,19 @@ void link_tick()
             else if (h->type == P_CMD && len >= (int)sizeof(Cmd)) host_cmd(*(const Cmd *)pkt);
             else if (h->type == P_BYE) {
                 int sl = slot_of(h->from);
-                if (sl > 0) { s_roster.slot[sl].id = 0; s_dirty = true; s_events |= LINK_EV_STATUS; }
+                if (sl > 0) board_out(sl, LinkAway::Left);
             }
         } else if (link_is_client()) {
             if (h->type == P_PICK && len >= (int)sizeof(Pick)) {
                 if (h->from == s_host_id) client_pick(*(const Pick *)pkt);
             } else if (h->type == P_END) {
                 if (h->from == s_host_id) s_events |= LINK_EV_ENDED;
+            } else if (h->type == P_BYE) {
+                if (h->from == s_host_id && s_status == LinkStatus::Linked) { s_host_left = true; set_status(LinkStatus::Lost); }
+            } else if (h->type == P_AWAY && len >= (int)sizeof(Away)) {
+                if (h->from != s_host_id) continue;
+                memcpy(s_away, ((const Away *)pkt)->player, sizeof s_away);
+                s_away_at = now();
             } else if (h->type == P_MOVE && len >= (int)sizeof(Move)) {
                 s_ch = ((const Move *)pkt)->to;
                 s_host_seen = now();
@@ -1143,6 +1217,7 @@ void link_tick()
                 s_hopping = false;
                 if (s_host_id != h->from) { s_host_id = h->from; s_buf_have = 0; }   // a new host (took over)
                 s_host_seen = now();
+                s_host_left = false;
                 if (s_status == LinkStatus::Lost) set_status(LinkStatus::Linked);
                 if (h->type == P_COPY) client_copy_part(pkt, len);
             }
@@ -1201,6 +1276,25 @@ bool link_board(int i, LinkBoard *out)
 }
 
 uint8_t link_want() { return s_want; }
+
+LinkAway link_host_away()
+{
+    if (s_status != LinkStatus::Lost) return LinkAway::No;
+    return s_host_left ? LinkAway::Left : now() - s_host_seen > BOARD_GONE_MS ? LinkAway::Gone : LinkAway::Quiet;
+}
+
+LinkAway link_away(int player)
+{
+    if (player < 0 || player >= MAX_PLAYERS || !s_roster.started) return LinkAway::No;
+    if (s_status == LinkStatus::Lost) {       // without the host, nobody on another board can be reached
+        for (int i = 0; i < LINK_MAX_BOARDS; i++)
+            if (i != s_slot && s_roster.slot[i].id && (s_roster.slot[i].mask & all_players() & (1 << player)))
+                return i && link_host_away() == LinkAway::Left ? LinkAway::Gone : link_host_away();
+        return LinkAway::No;
+    }
+    if (s_status != LinkStatus::Hosting && !(s_status == LinkStatus::Linked && now() - s_away_at < HOST_LOST_MS)) return LinkAway::No;
+    return s_away[player] <= (uint8_t)LinkAway::Left ? (LinkAway)s_away[player] : LinkAway::No;
+}
 
 // ---------------------------------------------------------------- host lobby
 

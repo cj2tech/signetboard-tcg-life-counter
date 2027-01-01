@@ -17,9 +17,10 @@ static uint8_t  s_seating[MAX_PLAYERS + 1];   // per number of tiles
 static DimSettings s_dim;
 static LockSettings s_lock;
 static uint8_t  s_solo;                       // a SoloTurn
+static StatusSettings s_status;
 static Setup    s_custom;             // the last custom game set up
 static uint8_t  s_plane_sets = PLANE_SETS_ALL, s_scheme_sets = SCHEME_SETS_ALL;
-static bool     s_dirty_game = false, s_dirty_set = false, s_dirty_seats = false, s_dirty_dim = false, s_dirty_lock = false, s_dirty_planes = false, s_dirty_schemes = false, s_dirty_custom = false, s_dirty_solo = false;
+static bool     s_dirty_game = false, s_dirty_set = false, s_dirty_seats = false, s_dirty_dim = false, s_dirty_lock = false, s_dirty_planes = false, s_dirty_schemes = false, s_dirty_custom = false, s_dirty_solo = false, s_dirty_status = false;
 static uint32_t s_last_change = 0;
 
 static void default_settings()
@@ -66,6 +67,7 @@ void session_init()
     if (!storage_load("dim", &s_dim, sizeof(s_dim))) s_dim = {};
     if (!storage_load("lock", &s_lock, sizeof(s_lock))) s_lock = {};
     if (!storage_load("solo", &s_solo, sizeof(s_solo)) || s_solo > (uint8_t)SoloTurn::Right) s_solo = 0;
+    if (!storage_load("status", &s_status, sizeof(s_status)) || s_status.outline > (uint8_t)MenuOutline::Off) s_status = {};
     if (!storage_load("planes", &s_plane_sets, 1) || !(s_plane_sets & PLANE_SETS_ALL)) s_plane_sets = PLANE_SETS_ALL;
     if (!storage_load("schemes", &s_scheme_sets, 1) || !(s_scheme_sets & SCHEME_SETS_ALL)) s_scheme_sets = SCHEME_SETS_ALL;
 
@@ -233,6 +235,24 @@ void session_set_solo_turn(SoloTurn t)
     s_last_change = storage_millis();
 }
 
+MenuOutline session_outline() { return (MenuOutline)s_status.outline; }
+bool session_status_on(uint8_t what) { return !(s_status.off & what); }
+
+void session_set_outline(MenuOutline o)
+{
+    if (s_status.outline == (uint8_t)o) return;
+    s_status.outline = (uint8_t)o;
+    s_dirty_status = true;
+    s_last_change = storage_millis();
+}
+
+void session_set_status(uint8_t what, bool on)
+{
+    s_status.off = (uint8_t)(on ? s_status.off & ~what : s_status.off | what);
+    s_dirty_status = true;
+    s_last_change = storage_millis();
+}
+
 int session_apply_from(const Change &c, uint8_t origin)
 {
     s_game.set_origin(origin);
@@ -373,6 +393,10 @@ void session_save_now()
         storage_save("solo", &s_solo, sizeof(s_solo));
         s_dirty_solo = false;
     }
+    if (s_dirty_status) {
+        storage_save("status", &s_status, sizeof(s_status));
+        s_dirty_status = false;
+    }
     if (s_dirty_planes) {
         storage_save("planes", &s_plane_sets, 1);
         s_dirty_planes = false;
@@ -392,7 +416,7 @@ void session_save_now()
 void session_factory_reset()
 {
     link_stop();
-    s_dirty_game = s_dirty_set = s_dirty_seats = s_dirty_dim = s_dirty_lock = s_dirty_planes = s_dirty_schemes = s_dirty_custom = s_dirty_solo = false;   // nothing may be saved again on the way out
+    s_dirty_game = s_dirty_set = s_dirty_seats = s_dirty_dim = s_dirty_lock = s_dirty_planes = s_dirty_schemes = s_dirty_custom = s_dirty_solo = s_dirty_status = false;   // nothing may be saved again on the way out
     people::forget();
     storage_erase();
     storage_restart();
@@ -400,5 +424,5 @@ void session_factory_reset()
 
 void session_tick()
 {
-    if ((s_dirty_game || s_dirty_set || s_dirty_seats || s_dirty_dim || s_dirty_lock || s_dirty_planes || s_dirty_schemes || s_dirty_custom || s_dirty_solo || people::dirty()) && storage_millis() - s_last_change > SAVE_DELAY_MS) session_save_now();
+    if ((s_dirty_game || s_dirty_set || s_dirty_seats || s_dirty_dim || s_dirty_lock || s_dirty_planes || s_dirty_schemes || s_dirty_custom || s_dirty_solo || s_dirty_status || people::dirty()) && storage_millis() - s_last_change > SAVE_DELAY_MS) session_save_now();
 }

@@ -55,6 +55,7 @@ const WlanNet *wlan_found(int i);
 // connection works, so a mistyped password is never kept.
 void       wlan_connect(const char *ssid, const char *pass, bool hidden = false);
 bool       wlan_is_saved(const char *ssid);
+int        wlan_saved_count();
 void       wlan_forget(const char *ssid);
 
 // For net/link.cpp:

@@ -50,6 +50,36 @@ player on yours. **Device name** is what others see when they look for your game
   another board, only that board leaves.
 - To stop, open **Settings > Sync** and choose **Leave table** or **Stop hosting**.
 
+## Wi-Fi and sync status
+
+The outline around the menu button shows both: the **left half is Wi-Fi**, the **right half is
+sync**. Under **Wireless indicators** in **Settings > Device** you can pick
+**Wi-Fi + Sync** (default), **Wi-Fi**, **Sync** or **Off**. With only one picked, the whole
+outline shows it.
+
+| Color | Wi-Fi | Sync |
+|---|---|---|
+| Green | Connected | Hosting, or connected to the table |
+| White, moving | Connecting | Joining a table |
+| Orange | Lost, looking for the network | Host lost, reconnecting |
+| Red | Wrong password | Host disconnected or left |
+| Gray | Paused, see [With Wi-Fi](#with-wi-fi) | |
+| No outline | Off, or no network saved | Off, or not linked |
+
+A banner at the top says what changed for about 4 seconds, with a sound when something connects
+or is lost.
+
+When another board drops out, its players turn gray and their name says why:
+
+- **Reconnecting...**: nothing heard for a few seconds. It may come back by itself.
+- **Disconnected**: gone for 10 seconds. The board is off or too far away.
+- **Left**: someone tapped **Leave table**.
+
+They get their color back when the board links again. Small tiles use shorter words, such as
+**Lost** and **Offline**.
+
+The banner, the sounds and the gray players each have a switch in the same place, all on by default.
+
 ## If the host is gone
 
 The other boards show **Host lost** and keep trying. If the host is off for good, open

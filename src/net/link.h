@@ -87,6 +87,16 @@ uint8_t link_code();          // table code (0 when off)
 int     link_boards();        // boards in the game, this one included
 int     link_board_count();   // boards in the roster (host first)
 bool    link_board(int i, LinkBoard *out);
+// Players whose board is away from the table. The host decides and tells the
+// others (older firmware ignores that, and its boards only notice a lost host).
+enum class LinkAway : uint8_t {
+    No,
+    Quiet,      // nothing heard for a few seconds, may come back
+    Gone,       // for so long that the host gave its place away
+    Left,       // it left the table itself
+};
+LinkAway link_away(int player);
+LinkAway link_host_away();    // joined board: how the host went (No unless the status is Lost)
 uint8_t link_want();          // this board's LINK_W_* (host: AUTO or MANUAL for the whole table)
 
 // Lobby: every board (the host too) picks its own players; joined boards

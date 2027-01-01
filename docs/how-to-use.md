@@ -34,7 +34,7 @@ picks who goes first.
 - **Tap a counter** on a tile to change just that one: a box with - and + opens on the
   tile. It closes after 4 seconds, or when you tap beside it. For commander damage,
   pick the opponent first.
-- The round **menu button** between the tiles opens the menu. After a change, an
+- The **D20 menu button** between the tiles opens the menu. After a change, an
   orange **undo** button appears near it with a countdown.
 - A player at 0 life, 10 poison (15 or 20 for a team), or 21 commander damage from one opponent is
   out, and a skull replaces the life total. Undo or + brings them back.
@@ -228,8 +228,8 @@ when you or a saved player is in the game. Best of 3 and Kingdoms are saved by t
   players and **Change view**), the game mode and its options (starting life, Best of 3,
   commander damage, roles, card sets) and turn tracker. **New game** here plays the picked
   game mode and asks for the rest.
-- **Device:** return to the title page, sound, brightness, auto dim, lock and sleep, undo
-  time, battery, theme, About and factory reset.
+- **Device:** return to the title page, wireless indicators, sound, brightness,
+  auto dim, lock and sleep, undo time, battery, theme, About and factory reset.
 - **Sync:** link boards (see below).
 - **Wi-Fi:** off by default. The board remembers up to five networks. The game does
   not need it.
@@ -280,6 +280,11 @@ Boards talk to each other directly, so no Wi-Fi network is needed.
    **Focus mode** shows one player, with the others' life totals above. **Pick players**
    also asks how they sit around that board.
 3. Press **Start game** on the host.
+
+The outline around the menu button shows Wi-Fi (left half) and sync (right half): green is
+connected, white is connecting, orange is lost, red needs you, gray is paused. A banner and a
+sound tell you when it changes. Players whose board drops out turn gray, and their name says
+**Reconnecting...**, **Disconnected** or **Left**.
 
 **Who goes first?** plays on every linked board at once, whichever board starts it.
 
