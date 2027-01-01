@@ -18,7 +18,7 @@ audio driver uses the newer I2C driver, and screen updates were made faster.
 ## Fonts
 
 The files in `src/ui/fonts/` were converted to LVGL's format from the fonts
-below. All are under the [SIL Open Font License 1.1](licenses/OFL-1.1.txt),
+below. All but one are under the [SIL Open Font License 1.1](licenses/OFL-1.1.txt),
 which also lists their copyright holders.
 
 | Font | Used for |
@@ -41,6 +41,12 @@ which also lists their copyright holders.
 | Limelight | Artificer numbers |
 | Saira Stencil One | Lava numbers |
 | Handjet | Handheld numbers |
+| Federo | New Year's numbers |
+| Uncial Antiqua | St. Patrick's numbers (digits made the same height) |
+| Sniglet | Easter numbers |
+| Alfa Slab One | July 4th numbers |
+| Creepster | Halloween numbers |
+| Mountains of Christmas | Christmas numbers ([Apache 2.0](licenses/Apache-2.0.txt), digits made more even) |
 
 ## Icons
 

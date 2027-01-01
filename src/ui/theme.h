@@ -67,7 +67,8 @@ namespace theme {
 // Themes (Menu > Settings > Theme). Index is saved in Settings::theme.
 // Add new ones at the end, so saved choices stay the same.
 enum : uint8_t { THEME_MODERN, THEME_RETRO, THEME_ARCADE, THEME_NEON, THEME_FANTASY, THEME_CODE, THEME_GLASS, THEME_GRADIENT, THEME_CANDY, THEME_LIGHT, THEME_DARK,
-                 THEME_STAINED, THEME_BLOOD, THEME_SEA, THEME_FOREST, THEME_BLUEPRINT, THEME_ARTIFICER, THEME_LAVA, THEME_HANDHELD, NUM_THEMES };
+                 THEME_STAINED, THEME_BLOOD, THEME_SEA, THEME_FOREST, THEME_BLUEPRINT, THEME_ARTIFICER, THEME_LAVA, THEME_HANDHELD,
+                 THEME_NEWYEAR, THEME_PATRICK, THEME_EASTER, THEME_JULY4, THEME_HALLOWEEN, THEME_XMAS, NUM_THEMES };   // the holidays, from THEME_NEWYEAR on
 void        set_theme(int i);
 int         current();
 const char *name(int i);
@@ -88,6 +89,7 @@ void        paint(lv_obj_t *obj, lv_color_t color);
 void        gloss(lv_obj_t *obj);      // Glass: glossy top highlight (trim() and paint() call it)
 void        no_gloss(lv_obj_t *obj);   // for whole-screen panels
 void        screen_bg(lv_obj_t *scr);
+void        signs(lv_obj_t *tile);     // holiday themes: faint little signs on it
 bool        light();                 // light background (Light): dark text
 bool        mono();                  // black-and-white themes (Light, Dark)
 lv_color_t  on(lv_color_t fill);     // text on a solid colored fill (Code Rain: black or white, whichever reads)

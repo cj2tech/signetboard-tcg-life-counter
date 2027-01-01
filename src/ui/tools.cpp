@@ -106,6 +106,12 @@ static const DieLook DICE[theme::NUM_THEMES] = {
     {0x7A4418, 0xE0A060, 0x4A2810, 0x2A1608, 0xA85E28},   // Artificer: polished copper
     {0x240A04, 0x240A04, 0xFF6A13, 0xFFB03A, 0},          // Lava: black rock, glowing cracks
     {0x306230, 0x8BAC0F, 0x0F380F, 0x0F380F, 0},          // Handheld: two greens
+    {0x10183A, 0x1C2858, 0xE8C15A, 0xFFF3CF, 0},          // New Year's: midnight with gold edges
+    {0x0A5A28, 0x149A46, 0xE8BE3C, 0xFFF6D0, 0},          // St. Patrick's: clover with gold
+    {0xB8A0F0, 0xD0BCFA, 0xFFFFFF, 0x4A3560, 0xFFB0D0},   // Easter: lilac into pink
+    {0x8A1020, 0xD0202F, 0xFFFFFF, 0xFFFFFF, 0},          // July 4th: red with white
+    {0xB04A08, 0xFF7A18, 0x7EDB3A, 0x1A0C28, 0},          // Halloween: pumpkin with a slimy edge
+    {0x8E1422, 0xD62839, 0xFFFFFF, 0xFFFFFF, 0},          // Christmas: red with snow
 };
 
 void ui_die_colors(uint32_t c[5])   // for the menu button
@@ -136,6 +142,12 @@ static const CoinLook COINS[theme::NUM_THEMES][2] = {
     {{0xE0A060, 0x7A4418, 0x2A1608, 0xA85E28}, {0xB8BCC0, 0x5E6468, 0x1E2226, 0x767C82}},    // Artificer: copper / steel
     {{0x240A04, 0xFF6A13, 0xFFB03A, 0}, {0xFF6A13, 0xFFD23A, 0x1E0A06, 0}},                  // Lava: cooled / molten
     {{0x9BBC0F, 0x306230, 0x0F380F, 0}, {0x306230, 0x9BBC0F, 0xE0F0A0, 0}},                  // Handheld: light / dark green
+    {{0xE8C15A, 0x8A6A1E, 0x10183A, 0}, {0x1C2858, 0xE8C15A, 0xFFF3CF, 0}},                  // New Year's: gold / midnight
+    {{0xF0C040, 0x8A6410, 0x0A4A20, 0}, {0x149A46, 0xF0C040, 0xFFF6D0, 0}},                  // St. Patrick's: gold / clover
+    {{0xFFD0E4, 0xF08CBC, 0x4A3560, 0}, {0xB8F0D0, 0x6CCB94, 0x4A3560, 0}},                  // Easter: pink / mint
+    {{0xD0202F, 0xFFFFFF, 0xFFFFFF, 0}, {0x1F3A98, 0xFFFFFF, 0xFFFFFF, 0}},                  // July 4th: red / blue
+    {{0xFF7A18, 0x6A2E04, 0x1A0C28, 0}, {0x4A1E78, 0x7EDB3A, 0xA8F03A, 0}},                  // Halloween: pumpkin / slime
+    {{0xD62839, 0xFFFFFF, 0xFFFFFF, 0}, {0x17794A, 0xFFFFFF, 0xFFFFFF, 0}},                  // Christmas: red / green
 };
 
 static float cover(float d) { return clamp01(d + 0.5f); }   // edge smoothing: d = pixels inside

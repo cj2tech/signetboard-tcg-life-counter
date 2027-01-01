@@ -58,7 +58,8 @@ On the **Change view** page:
 - **Lock and sleep**: see [below](#lock-and-sleep).
 - **Undo button shows for**: 3 to 30 seconds.
 - **Battery**: the level. The board warns at 15% and again at 5%.
-- **Theme**: nineteen looks, each with its own colors, numbers and sounds (see below).
+- **Theme**: 25 looks, each with its own colors, numbers and sounds (see below). Six are for
+  US holidays.
 - **About**: the version, license and credit.
 
 | Modern | Retro | Arcade | Neon Wave | Fantasy |
@@ -68,8 +69,10 @@ On the **Change view** page:
 | <img src="images/theme-code-rain.png" alt="Code Rain" width="140"> | <img src="images/theme-glass.png" alt="Glass" width="140"> | <img src="images/theme-gradient.png" alt="Gradient" width="140"> | <img src="images/theme-bubblegum.png" alt="Bubblegum" width="140"> | <img src="images/theme-light.png" alt="Light" width="140"> |
 | **Dark** | **Stained Glass** | **Blood Moon** | **Deep Sea** | **Old Forest** |
 | <img src="images/theme-dark.png" alt="Dark" width="140"> | <img src="images/theme-stained-glass.png" alt="Stained Glass" width="140"> | <img src="images/theme-blood-moon.png" alt="Blood Moon" width="140"> | <img src="images/theme-deep-sea.png" alt="Deep Sea" width="140"> | <img src="images/theme-old-forest.png" alt="Old Forest" width="140"> |
-| **Blueprint** | **Artificer** | **Lava** | **Handheld** |  |
-| <img src="images/theme-blueprint.png" alt="Blueprint" width="140"> | <img src="images/theme-artificer.png" alt="Artificer" width="140"> | <img src="images/theme-lava.png" alt="Lava" width="140"> | <img src="images/theme-handheld.png" alt="Handheld" width="140"> |  |
+| **Blueprint** | **Artificer** | **Lava** | **Handheld** | **New Year's** |
+| <img src="images/theme-blueprint.png" alt="Blueprint" width="140"> | <img src="images/theme-artificer.png" alt="Artificer" width="140"> | <img src="images/theme-lava.png" alt="Lava" width="140"> | <img src="images/theme-handheld.png" alt="Handheld" width="140"> | <img src="images/theme-new-years.png" alt="New Year's" width="140"> |
+| **St. Patrick's** | **Easter** | **July 4th** | **Halloween** | **Christmas** |
+| <img src="images/theme-st-patricks.png" alt="St. Patrick's" width="140"> | <img src="images/theme-easter.png" alt="Easter" width="140"> | <img src="images/theme-july-4th.png" alt="July 4th" width="140"> | <img src="images/theme-halloween.png" alt="Halloween" width="140"> | <img src="images/theme-christmas.png" alt="Christmas" width="140"> |
 
 ### Lock and sleep
 

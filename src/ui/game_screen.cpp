@@ -753,6 +753,7 @@ static void build_tile(lv_obj_t *board, int idx, const Slot &s)
     lv_obj_set_style_bg_opa(t.box, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(t.box, theme::rad(14), 0);
     lv_obj_set_style_clip_corner(t.box, true, 0);
+    theme::signs(t.box);
 
     t.minus = lv_obj_get_child(make_zone(t.box, idx, false, cw, ch), 0);
     t.plus = lv_obj_get_child(make_zone(t.box, idx, true, cw, ch), 0);

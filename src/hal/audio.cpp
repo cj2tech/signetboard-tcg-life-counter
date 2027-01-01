@@ -17,6 +17,7 @@ static constexpr uint32_t MCLK_MULT   = 384;     // ES8311 coeff table entry use
 
 enum Voice : uint8_t { V_SINE, V_HORN, V_BELL, V_TRI, V_PULSE, V_SAW, V_PLUCK, V_GLASS, V_SWEEP, V_BOX,
                        V_ORGAN, V_GHOST, V_BUBBLE, V_FLUTE, V_WOOD, V_PENCIL, V_CLANK, V_RUMBLE, V_SQUARE,
+                       V_CHIRP, V_SNARE, V_JINGLE,
                        V_COIN,     // the whole coin toss (coin_sound.h), freq and ms unused
                        V_DEATH,    // the two bell tolls (bell_sound.h), freq and ms unused
                        V_CLIP };   // a recorded clip: freq = Clip, ms unused
@@ -99,6 +100,7 @@ static void play_note(const Note &n)
     else if (n.voice == V_SQUARE) amp = 4500.0f;
     else if (n.voice == V_RUMBLE) amp = 6500.0f;
     else if (n.voice == V_GHOST || n.voice == V_BUBBLE || n.voice == V_FLUTE || n.voice == V_WOOD) amp = 8500.0f;
+    else if (n.voice == V_CHIRP || n.voice == V_SNARE || n.voice == V_JINGLE) amp = 7500.0f;
     const bool long_tail = held && (n.voice == V_HORN || n.voice == V_SAW || n.voice == V_SINE || n.voice == V_TRI
                                    || n.voice == V_ORGAN || n.voice == V_GHOST || n.voice == V_FLUTE);
     const uint32_t fade_out = long_tail ? SAMPLE_RATE / 25 : fade;   // held notes: 40 ms tail
@@ -223,6 +225,23 @@ static void play_note(const Note &n)
                 phase += w;
                 float vol = held ? (float)(15 - min<int>(15, (int)(t / 0.035f))) / 15 : 1.0f;
                 v = phase < (float)M_PI ? vol : -vol;
+            } else if (n.freq && n.voice == V_CHIRP) {
+                // Bird: a whistle that darts up and back down
+                float t = (float)k / total;
+                phase += w * (0.8f + 0.5f * sinf((float)M_PI * t));
+                v = sinf(phase) * sinf((float)M_PI * t);
+            } else if (n.voice == V_SNARE) {
+                // Snare drum: a short skin thump and the rattle of the wires
+                float t = (float)k / SAMPLE_RATE;
+                v = 1.1f * noise() * expf(-t / 0.035f) + 0.8f * sinf(2.0f * (float)M_PI * 190.0f * t) * expf(-t / 0.02f);
+            } else if (n.freq && n.voice == V_JINGLE) {
+                // Sleigh bell: a small bright bell over a shake of tiny ones
+                float t = (float)k / SAMPLE_RATE;
+                phase += w;
+                float x = noise();
+                hiss += 0.55f * (x - hiss);
+                v = (sinf(phase) + 0.35f * sinf(2 * phase) + 0.2f * sinf(w * 5.4f * k) * expf(-t / 0.04f)) * expf(-t / (held ? 0.28f : 0.10f))
+                    + 0.55f * (x - hiss) * expf(-t / 0.05f) * (0.6f + 0.4f * sinf(2.0f * (float)M_PI * 32.0f * t));
             } else if (n.freq) {
                 phase += w;
                 v = sinf(phase);
@@ -416,6 +435,28 @@ static const SoundSet SETS[] = {
     // Handheld: a pocket game
     {V_SQUARE, {{659, 70}, {784, 70}, {988, 70}, {880, 70}, {1319, 480}}, {{1760, 14}}, {{988, 20}, {1319, 25}}, {{988, 20}, {740, 25}},
                {{1319, 60}, {988, 60}, {1319, 60}, {0, 120}}, 2},
+    // New Year's: clinking glasses play Auld Lang Syne, champagne bubbles, party horns
+    {V_GLASS, {{523, 170}, {698, 250}, {698, 90}, {698, 170}, {880, 170}, {784, 250}, {698, 90}, {784, 170}, {880, 170}, {698, 600}}, {{2637, 35}},
+              {{1100, 60, V_BUBBLE}}, {{600, 60, V_BUBBLE}}, {{523, 90, V_HORN}, {0, 30}, {698, 260, V_HORN}, {0, 90}}, 2},
+    // St. Patrick's: a jig on the tin whistle, gold coins
+    {V_FLUTE, {{1175, 95}, {1047, 95}, {988, 110}, {784, 95}, {784, 95}, {587, 110}, {784, 95}, {784, 95}, {988, 110}, {1175, 95}, {988, 95}, {784, 420}},
+              {{2349, 35, V_BELL}}, {{1976, 35, V_BELL}, {2637, 50, V_BELL}}, {{2637, 35, V_BELL}, {1976, 50, V_BELL}},
+              {{1175, 80}, {988, 80}, {1175, 80}, {1568, 160}, {0, 90}}, 2},
+    // Easter: a hopping harp tune, birds
+    {V_PLUCK, {{523, 90}, {784, 90}, {659, 90}, {1047, 90}, {784, 90}, {1319, 90}, {1568, 300}, {2800, 70, V_CHIRP}, {0, 40}, {3100, 70, V_CHIRP}, {2800, 60, V_CHIRP}},
+              {{2600, 40, V_CHIRP}}, {{784, 30}, {1175, 45}}, {{784, 30}, {523, 45}},
+              {{2800, 90, V_CHIRP}, {3200, 90, V_CHIRP}, {2800, 90, V_CHIRP}, {0, 160}}, 3},
+    // July 4th: Yankee Doodle on the fife, a snare drum, a firework
+    {V_FLUTE, {{1, 60, V_SNARE}, {1, 60, V_SNARE}, {1047, 140}, {1047, 140}, {1175, 140}, {1319, 140}, {1047, 140}, {1319, 140}, {1175, 260}, {0, 40}, {70, 700, V_RUMBLE}},
+              {{1, 35, V_SNARE}}, {{1, 25, V_SNARE}, {1568, 45}}, {{1, 25, V_SNARE}, {1047, 45}},
+              {{523, 90, V_HORN}, {659, 90, V_HORN}, {784, 260, V_HORN}, {0, 90}}, 2},
+    // Halloween: the haunted house organ (Bach's Toccata in D minor), rattling bones, a ghost
+    {V_ORGAN, {{880, 60}, {784, 60}, {880, 520}, {0, 90}, {784, 80}, {698, 80}, {659, 80}, {587, 80}, {554, 260}, {587, 650}},
+              {{1500, 40, V_WOOD}}, {{880, 30, V_WOOD}, {1319, 45, V_WOOD}}, {{880, 30, V_WOOD}, {587, 45, V_WOOD}},
+              {{740, 300, V_GHOST}, {1047, 300, V_GHOST}, {0, 80}}, 2},
+    // Christmas: Jingle Bells on sleigh bells
+    {V_JINGLE, {{1319, 150}, {1319, 150}, {1319, 300}, {1319, 150}, {1319, 150}, {1319, 300}, {1319, 150}, {1568, 150}, {1047, 190}, {1175, 110}, {1319, 500}},
+               {{2637, 45}}, {{1568, 60}}, {{1047, 60}}, {{1568, 110}, {1319, 110}, {1568, 110}, {0, 110}}, 3},
 };
 static constexpr int NUM_SETS = sizeof(SETS) / sizeof(SETS[0]);
 

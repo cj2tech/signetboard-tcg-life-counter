@@ -186,6 +186,66 @@ BONES_IMG(blueprint) BONES_IMG_A(blueprint)
 BONES_IMG(artificer) BONES_IMG_A(artificer)
 BONES_IMG(lava) BONES_IMG_A(lava)
 BONES_IMG(handheld) BONES_IMG_A(handheld)
+BONES_IMG(newyear) BONES_IMG_A(newyear) LV_IMG_DECLARE(img_sign_newyear_22); LV_IMG_DECLARE(img_sign_newyear_38);
+BONES_IMG(patrick) BONES_IMG_A(patrick) LV_IMG_DECLARE(img_sign_patrick_22); LV_IMG_DECLARE(img_sign_patrick_38);
+BONES_IMG(easter) BONES_IMG_A(easter) LV_IMG_DECLARE(img_sign_easter_22); LV_IMG_DECLARE(img_sign_easter_38);
+BONES_IMG(july4) BONES_IMG_A(july4) LV_IMG_DECLARE(img_sign_july4_22); LV_IMG_DECLARE(img_sign_july4_38);
+BONES_IMG(halloween) BONES_IMG_A(halloween) LV_IMG_DECLARE(img_sign_halloween_22); LV_IMG_DECLARE(img_sign_halloween_38);
+BONES_IMG(xmas) BONES_IMG_A(xmas) LV_IMG_DECLARE(img_sign_xmas_22); LV_IMG_DECLARE(img_sign_xmas_38);
+LV_FONT_DECLARE(font_num_newyear_24);
+LV_FONT_DECLARE(font_num_newyear_28);
+LV_FONT_DECLARE(font_num_newyear_32);
+LV_FONT_DECLARE(font_num_newyear_36);
+LV_FONT_DECLARE(font_num_newyear_40);
+LV_FONT_DECLARE(font_num_newyear_48);
+LV_FONT_DECLARE(font_num_newyear_64);
+LV_FONT_DECLARE(font_num_newyear_96);
+LV_FONT_DECLARE(font_num_newyear_140);
+LV_FONT_DECLARE(font_num_patrick_24);
+LV_FONT_DECLARE(font_num_patrick_28);
+LV_FONT_DECLARE(font_num_patrick_32);
+LV_FONT_DECLARE(font_num_patrick_36);
+LV_FONT_DECLARE(font_num_patrick_40);
+LV_FONT_DECLARE(font_num_patrick_48);
+LV_FONT_DECLARE(font_num_patrick_64);
+LV_FONT_DECLARE(font_num_patrick_96);
+LV_FONT_DECLARE(font_num_patrick_140);
+LV_FONT_DECLARE(font_num_easter_24);
+LV_FONT_DECLARE(font_num_easter_28);
+LV_FONT_DECLARE(font_num_easter_32);
+LV_FONT_DECLARE(font_num_easter_36);
+LV_FONT_DECLARE(font_num_easter_40);
+LV_FONT_DECLARE(font_num_easter_48);
+LV_FONT_DECLARE(font_num_easter_64);
+LV_FONT_DECLARE(font_num_easter_96);
+LV_FONT_DECLARE(font_num_easter_140);
+LV_FONT_DECLARE(font_num_july4_24);
+LV_FONT_DECLARE(font_num_july4_28);
+LV_FONT_DECLARE(font_num_july4_32);
+LV_FONT_DECLARE(font_num_july4_36);
+LV_FONT_DECLARE(font_num_july4_40);
+LV_FONT_DECLARE(font_num_july4_48);
+LV_FONT_DECLARE(font_num_july4_64);
+LV_FONT_DECLARE(font_num_july4_96);
+LV_FONT_DECLARE(font_num_july4_140);
+LV_FONT_DECLARE(font_num_halloween_24);
+LV_FONT_DECLARE(font_num_halloween_28);
+LV_FONT_DECLARE(font_num_halloween_32);
+LV_FONT_DECLARE(font_num_halloween_36);
+LV_FONT_DECLARE(font_num_halloween_40);
+LV_FONT_DECLARE(font_num_halloween_48);
+LV_FONT_DECLARE(font_num_halloween_64);
+LV_FONT_DECLARE(font_num_halloween_96);
+LV_FONT_DECLARE(font_num_halloween_140);
+LV_FONT_DECLARE(font_num_xmas_24);
+LV_FONT_DECLARE(font_num_xmas_28);
+LV_FONT_DECLARE(font_num_xmas_32);
+LV_FONT_DECLARE(font_num_xmas_36);
+LV_FONT_DECLARE(font_num_xmas_40);
+LV_FONT_DECLARE(font_num_xmas_48);
+LV_FONT_DECLARE(font_num_xmas_64);
+LV_FONT_DECLARE(font_num_xmas_96);
+LV_FONT_DECLARE(font_num_xmas_140);
 
 namespace theme {
 
@@ -277,6 +337,25 @@ static const Palette PALETTES[NUM_THEMES] = {
     // Handheld: the four greens of an old pocket game screen; players differ only a little (their names tell them apart)
     {"Handheld", 0x0F380F, 0x1C481C, 0x306230, 0xE0F0A0, 0x9BBC0F, 0x8BAC0F, 0x9BBC0F, 0xE0F0A0, 0xC8E050,
      {0x306230, 0x3E7032, 0x4A7A2C, 0x567F24, 0x306230, 0x3E7032, 0x4A7A2C, 0x567F24}, 0, 4, 0x9BBC0F, 0, false, false, 0, 0, false, 0, 0},
+    // ---- Holidays ----
+    // New Year's: midnight blue, champagne gold frames
+    {"New Year's", 0x05070F, 0x0F1426, 0x232B4A, 0xFFF8E4, 0xB8AE94, 0xE8C15A, 0x5BD68A, 0xFF5A5A, 0xA8E063,
+     {0x8A1C3A, 0x1E3F8F, 0x0F6B5C, 0x4E2A86, 0x9A5E1A, 0x1B6A8A, 0x8C2A6E, 0x70652A}, 25, 2, 0xE8C15A, 0, false, false, 0, 0, false, 0, 0x1A1440},
+    // St. Patrick's: clover greens with a pot of gold
+    {"St. Patrick's", 0x04140A, 0x0C2415, 0x1C4428, 0xF4FBE8, 0x9CC2A2, 0x3FCF5A, 0x5BE07A, 0xFF6A4A, 0xC8F04A,
+     {0xA83A2A, 0x2A5FA0, 0x128A3E, 0x6A3E96, 0xD9791A, 0x0F8577, 0x9C3468, 0x9A821A}, 70, 3, 0xD9A928, 0, false, false, 0, 0, false, 0, 0x0A3A1C},
+    // Easter: pastel eggs on a light background, the only colored light theme
+    {"Easter", 0xFBF4FF, 0xF0E4FA, 0xDCC8F0, 0x4A3560, 0x7E6A94, 0xF08CBC, 0x6CCB94, 0xC8245A, 0x3E8E2A,
+     {0xFF9EA8, 0x98C4FA, 0x96E0B4, 0xC8AEF6, 0xFFC08A, 0x8CDCE4, 0xFAA6DC, 0xF6DC78}, 200, 3, 0xFFFFFF, 0, false, false, 0, 0, false, 0, 0xFFE6F0, true, 0, 0, 0xFFFFFF, 130},
+    // July 4th: navy night, red and white
+    {"July 4th", 0x070E28, 0x101B42, 0x21326E, 0xFFFFFF, 0xA9B6DC, 0xE0283C, 0x5BD68A, 0xFF5A5A, 0xA8E063,
+     {0xC8202F, 0x1F4AA8, 0x2E7D5B, 0x6B3FA0, 0xD0702A, 0x1C86A8, 0xB03070, 0x98802A}, 20, 3, 0xFFFFFF, 0, false, false, 0, 0, false, 0, 0x3A0A18},
+    // Halloween: pumpkin orange and slime green on a purple night
+    {"Halloween", 0x0B0512, 0x1A0C28, 0x361A50, 0xFFEBCB, 0xB79AC8, 0xFF7A18, 0x7EDB3A, 0xFF4A3A, 0xA8F03A,
+     {0xA82818, 0x38489E, 0x3E8A2A, 0x6A2AA6, 0xD96A10, 0x1E7C7C, 0x9A2872, 0x8C7E1C}, 60, 3, 0xFF7A18, 0, false, false, 0, 0, false, 0, 0x2E0A4A},
+    // Christmas: holly green and red, snow white frames
+    {"Christmas", 0x06140E, 0x10261B, 0x1E4632, 0xFFFFFF, 0xA8C4B4, 0xD62839, 0x4CC878, 0xFF5A5A, 0xA8E063,
+     {0xC41E30, 0x1F5C9C, 0x17794A, 0x6B3F94, 0xC06E1A, 0x16808A, 0xA83468, 0x9C8024}, 110, 3, 0xF2F6F4, 0, false, false, 0, 0, false, 0, 0x3A0A12},
 };
 
 static int s_theme = 0;
@@ -289,7 +368,7 @@ lv_color_t preview_bg(int i)     { return lv_color_hex(PALETTES[i].surface_hi); 
 lv_color_t preview_accent(int i)
 {
     const Palette &p = PALETTES[i];
-    const bool dim = i == THEME_BLOOD || i == THEME_HANDHELD;    // accent too close to the button color
+    const bool dim = i == THEME_BLOOD || i == THEME_HANDHELD || i == THEME_JULY4 || i == THEME_XMAS;    // accent too close to the button color
     return lv_color_hex(p.light || p.edge || dim ? p.text : p.accent);   // mono themes: their text color reads best
 }
 
@@ -306,7 +385,7 @@ lv_color_t bad()        { return lv_color_hex(P().bad); }
 lv_color_t poison()     { return lv_color_hex(P().poison); }
 
 lv_color_t player(int i) { return lv_color_hex(P().players[i & 7]); }
-lv_color_t player_dark(int i) { return lv_color_mix(player(i), lv_color_hex(0x202020), 70); }
+lv_color_t player_dark(int i) { return lv_color_mix(player(i), lv_color_hex(P().light ? 0xD8D4DC : 0x202020), 70); }
 
 int rad(int px) { return px * P().radius_pct / 100; }
 
@@ -334,12 +413,13 @@ void paint(lv_obj_t *o, lv_color_t c)
 }
 
 bool light() { return P().light; }
-bool mono() { return P().light || P().edge; }
-lv_color_t active_frame() { return P().light || P().edge ? lv_color_hex(0xFFC800) : lv_color_white(); }
+bool mono() { return P().edge || (P().light && P().outline); }
+lv_color_t active_frame() { return mono() ? lv_color_hex(0xFFC800) : P().light ? text() : lv_color_white(); }
 // Code Rain's text is light green, which disappears on its bright fills. The
 // themes from Stained Glass on have bright accents: dark text on those.
 lv_color_t on(lv_color_t c)
 {
+    if (P().light && !P().outline) return lv_color_brightness(c) > 110 ? text() : lv_color_white();
     if (s_theme >= THEME_STAINED) return lv_color_brightness(c) > 125 ? bg() : text();
     if (s_theme != THEME_CODE) return text();
     return lv_color_brightness(c) > 115 ? lv_color_black() : lv_color_white();
@@ -398,7 +478,7 @@ void trim(lv_obj_t *o, lv_style_selector_t sel, int w)
     lv_obj_set_style_border_width(o, w, sel);
     lv_obj_set_style_border_side(o, LV_BORDER_SIDE_FULL, sel);
 }
-lv_color_t glow(lv_color_t c) { return P().edge || P().light ? lv_color_hex(P().edge) : lv_color_mix(lv_color_white(), c, 90); }
+lv_color_t glow(lv_color_t c) { return mono() ? lv_color_hex(P().edge) : lv_color_mix(lv_color_white(), c, 90); }
 lv_color_t num_color(lv_color_t box) { return P().num ? lv_color_hex(P().num) : glow(box); }
 lv_color_t dark_tint(lv_color_t c) { return lv_color_mix(c, lv_color_hex(P().tint), P().tint_mix ? P().tint_mix : P().tint ? 20 : 40); }   // a touch of c on the base
 
@@ -419,7 +499,7 @@ void fill(lv_obj_t *o, lv_color_t c)
 lv_color_t tile_frame(int i)
 {
     const Palette &p = P();
-    if (p.edge || p.light) return lv_color_hex(p.edge);   // monochrome themes
+    if (mono()) return lv_color_hex(p.edge);   // monochrome themes
     if (p.frame) return lv_color_hex(p.frame);
     if (p.frame_mix > 0) return lv_color_mix(lv_color_white(), player(i), (uint8_t)(p.frame_mix * 255 / 100));
     return lv_color_mix(lv_color_black(), player(i), (uint8_t)(-p.frame_mix * 255 / 100));
@@ -432,7 +512,9 @@ lv_color_t tile_frame(int i)
 // Light and Dark = Inter SemiBold, Stained Glass = Grenze Gotisch Bold,
 // Blood Moon = Pirata One, Deep Sea = Comfortaa Bold, Old Forest = Amarante,
 // Blueprint = Architects Daughter, Artificer = Limelight, Lava = Saira Stencil One,
-// Handheld = Handjet Bold. Generated with lv_font_conv, glyphs + - 0-9 only.
+// Handheld = Handjet Bold, New Year's = Federo, St. Patrick's = Uncial Antiqua,
+// Easter = Sniglet ExtraBold, July 4th = Alfa Slab One, Halloween = Creepster,
+// Christmas = Mountains of Christmas Bold (Apache License 2.0). Generated with lv_font_conv, glyphs + - 0-9 only.
 static const int NUM_SIZES[] = {24, 28, 32, 36, 40, 48, 64, 96, 140};
 #define NUM_SET(t) {&font_num_##t##_24, &font_num_##t##_28, &font_num_##t##_32, &font_num_##t##_36, &font_num_##t##_40, \
                     &font_num_##t##_48, &font_num_##t##_64, &font_num_##t##_96, &font_num_##t##_140}
@@ -443,6 +525,8 @@ static const lv_font_t *const NUM_FONTS[NUM_THEMES][9] = {
     NUM_SET(glass), NUM_SET(grad), NUM_SET(candy), NUM_SET(dark), NUM_SET(dark),   // Light has the same numbers as Dark
     NUM_SET(stained), NUM_SET(blood), NUM_SET(sea), NUM_SET(forest),
     NUM_SET(blueprint), NUM_SET(artificer), NUM_SET(lava), NUM_SET(handheld),
+    NUM_SET(newyear), NUM_SET(patrick), NUM_SET(easter), NUM_SET(july4),
+    NUM_SET(halloween), NUM_SET(xmas),
 };
 
 const lv_font_t *num_font(int px)
@@ -573,6 +657,12 @@ static const lv_img_dsc_t *const BONES_MAIN[NUM_THEMES][4] = {   // theme order,
     BONES(artificer),
     BONES(lava),
     BONES(handheld),
+    BONES(newyear),
+    BONES(patrick),
+    BONES(easter),
+    BONES(july4),
+    BONES(halloween),
+    BONES(xmas),
 };
 static const lv_img_dsc_t *const BONES_ACCENT[NUM_THEMES][4] = {
     {},
@@ -594,7 +684,53 @@ static const lv_img_dsc_t *const BONES_ACCENT[NUM_THEMES][4] = {
     BONES_A(artificer),
     BONES_A(lava),
     BONES_A(handheld),
+    BONES_A(newyear),
+    BONES_A(patrick),
+    BONES_A(easter),
+    BONES_A(july4),
+    BONES_A(halloween),
+    BONES_A(xmas),
 };
+
+// Holiday themes: small signs (hearts, bats, snowflakes ...) scattered over a
+// tile, very faint, drawn after its background and under everything on it.
+#define SIGN(n) {&img_sign_##n##_22, &img_sign_##n##_38}
+static const lv_img_dsc_t *const SIGNS[NUM_THEMES - THEME_NEWYEAR][2] = {
+    SIGN(newyear),
+    SIGN(patrick),
+    SIGN(easter),
+    SIGN(july4),
+    SIGN(halloween),
+    SIGN(xmas),
+};
+static void signs_cb(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target(e);
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    const int w = lv_area_get_width(&a), h = lv_area_get_height(&a), CELL = 52;
+    const int cols = LV_MAX(1, (w + CELL / 2) / CELL), rows = LV_MAX(1, (h + CELL / 2) / CELL);
+    lv_draw_img_dsc_t d;
+    lv_draw_img_dsc_init(&d);
+    d.recolor = light() ? lv_color_white() : text();
+    d.recolor_opa = LV_OPA_COVER;
+    d.opa = light() ? 130 : 34;
+    for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+            const uint32_t n = (uint32_t)(r * 7 + c * 3 + 1) * 2654435761u;   // always the same spots
+            const lv_img_dsc_t *im = SIGNS[current() - THEME_NEWYEAR][(r + c) % 2];
+            const int sz = im->header.w;
+            const int x = a.x1 + (2 * c + 1) * w / (2 * cols) - sz / 2 + (int)(n >> 28) - 8;
+            const int y = a.y1 + (2 * r + 1) * h / (2 * rows) - sz / 2 + (int)(n >> 24 & 15) - 8;
+            const lv_area_t at = {(lv_coord_t)x, (lv_coord_t)y, (lv_coord_t)(x + sz - 1), (lv_coord_t)(y + sz - 1)};
+            lv_draw_img(lv_event_get_draw_ctx(e), &d, &at, im);
+        }
+    }
+}
+void signs(lv_obj_t *o)
+{
+    if (current() >= THEME_NEWYEAR) lv_obj_add_event_cb(o, signs_cb, LV_EVENT_DRAW_MAIN_END, nullptr);
+}
 
 lv_obj_t *bones(lv_obj_t *parent, int px)
 {

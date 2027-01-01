@@ -1,1 +1,1 @@
-Changed: New Wi-Fi and sync status on the game screen: outline, banner, sounds and gray players [[Linking-Boards]]
+Added: Six holiday themes: New Year's, St. Patrick's, Easter, July 4th, Halloween and Christmas [[Settings]]
