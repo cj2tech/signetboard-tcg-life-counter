@@ -61,7 +61,7 @@ bool         update_can_reinstall();    // GitHub has exactly the version this b
 // Looks on GitHub by itself: soon after Wi-Fi connects, then once a day. Nothing shows
 // while it does, and a failed try is only made again later. Call often; may: now is a good time.
 void         update_news_tick(bool may);
-const char  *update_news();        // the newer version GitHub has ("" = none known); update_notes() goes with it
+const char  *update_news();        // the newer version GitHub has ("" = none known), kept over a restart; update_notes() is empty until the next look
 bool         update_none_published();   // GitHub was reached, but there is no release (or the repository is private)
 
 // Board to board, no Wi-Fi network needed: one board shares the version it runs

@@ -49,7 +49,7 @@ static UpdErr   s_err = UpdErr::None;
 // Looking by itself (update_news_tick)
 static constexpr uint32_t NEWS_SETTLE_MS = 4000, NEWS_AGAIN_MS = 15 * 60000, NEWS_EVERY_MS = 24 * 3600000;
 static bool     s_quiet = false;           // the Info job is one of these
-static char     s_news[12];
+static char     s_news[12];                // saved, so it is known right after a restart
 static uint32_t s_news_at;                 // the next one, if s_news_set
 static bool     s_news_set = false;
 static void     quiet_ended(bool ok);
@@ -303,7 +303,11 @@ static void news_next(uint32_t ms) { s_news_at = now() + ms; s_news_set = true; 
 // update.txt was read: what it says holds until the next time.
 static void news_found()
 {
-    strcpy(s_news, compare(s_version) > 0 ? s_version : "");
+    const char *v = compare(s_version) > 0 ? s_version : "";
+    if (strcmp(update_news(), v)) {
+        snprintf(s_news, sizeof s_news, "%s", v);
+        storage_save(NEWS_KEY, s_news, sizeof s_news);
+    }
     news_next(NEWS_EVERY_MS);
 }
 
@@ -404,7 +408,15 @@ void update_news_tick(bool may)
     s_want = Want::Info;
 }
 
-const char *update_news() { return s_news; }
+const char *update_news()
+{
+    static bool loaded = false;
+    if (!loaded) {
+        loaded = true;
+        if (!storage_load(NEWS_KEY, s_news, sizeof s_news) || compare(s_news) <= 0) s_news[0] = 0;   // updated since
+    }
+    return s_news;
+}
 
 void update_check()
 {

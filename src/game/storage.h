@@ -9,5 +9,6 @@ bool storage_load(const char *key, void *buf, size_t len);   // false if missing
 bool storage_save(const char *key, const void *buf, size_t len);
 uint32_t storage_random();     // hardware random number (new game ids)
 uint32_t storage_millis();     // monotonic ms clock
+#define NEWS_KEY "newver"      // the version waiting on GitHub: char[12], the only thing a factory reset keeps
 bool storage_erase();          // factory reset: removes everything saved
 void storage_restart();        // restarts the board

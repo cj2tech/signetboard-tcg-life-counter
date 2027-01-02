@@ -14,13 +14,17 @@ connects, then once a day. It never turns Wi-Fi on by itself. When there is a ne
 
 - A message on the title page shows what's new. **Update** opens the update page, and nothing
   is installed until you press **Update now** there. **Later** closes the message.
-- A bar stays at the top of the title page until you update. Tap it to open the update page.
+- A banner stays at the top of the title page until you update, also after a restart or a factory
+  reset, and with Wi-Fi off. It always names the newest version the board has found. Tap it to
+  open the update page.
 - The **Update** tab shows a bell.
 
-**Skip this version** hides the message and the bar until the next version is out. Nothing
+**Skip this version** hides the message and the banner until the next version is out. Nothing
 shows during a game, and the board doesn't look while it is in a [linked](Linking-Boards) game.
+**Disable this pop-up** turns the message off for all versions; the banner and the bell stay.
 
-To stop this, switch off **Update notifications** in **Settings > Update**.
+**Settings > Update** has a switch for each: **Update notifications** is the banner and the bell,
+**Update pop-up** is the message. With both off, the board doesn't look by itself.
 
 ## From GitHub
 

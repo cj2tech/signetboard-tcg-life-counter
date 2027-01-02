@@ -1,3 +1,2 @@
-Added: Quick menu: hold the menu button, slide to an icon and lift to open that page [[Playing-a-Game#Quick menu]]
-Changed: The Game tab in Settings has a controller icon [[Settings]]
-Added: Auto for the menu button outline, now the default: with only Wi-Fi or only sync on, it uses the whole outline [[Linking-Boards#Wi-Fi and sync status]]
+Fixed: The update banner on the title page stays after a restart or a factory reset, also with Wi-Fi off [[Updating#Update notifications]]
+Added: Update pop-up has its own switch and a button to disable it, and Update notifications is now the banner and the bell [[Updating#Update notifications]]

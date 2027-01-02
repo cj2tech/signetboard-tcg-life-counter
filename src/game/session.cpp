@@ -434,7 +434,10 @@ void session_factory_reset()
     link_stop();
     s_dirty_game = s_dirty_set = s_dirty_seats = s_dirty_dim = s_dirty_lock = s_dirty_planes = s_dirty_schemes = s_dirty_custom = s_dirty_solo = s_dirty_status = s_dirty_news = false;   // nothing may be saved again on the way out
     people::forget();
+    char news[12];                         // the version waiting on GitHub stays known (update.cpp)
+    const bool keep = storage_load(NEWS_KEY, news, sizeof news);
     storage_erase();
+    if (keep) storage_save(NEWS_KEY, news, sizeof news);
     storage_restart();
 }
 

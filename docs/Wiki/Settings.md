@@ -133,8 +133,9 @@ or school ones that ask for a user name, do not work.
 
 Installs a new version. See [[Updating]].
 
-**Update notifications** tells you on the title page when a new version is on GitHub. It is on by
-default and only looks while the board is on Wi-Fi. See
+**Update notifications** shows a banner on the title page and a bell on this tab when a new version is
+on GitHub. **Update pop-up** shows what's new, once for each version. Both are on by default, and
+the board only looks while it is on Wi-Fi. See
 [Update notifications](Updating#update-notifications).
 
 ## Factory reset
