@@ -54,6 +54,8 @@ which also lists their copyright holders.
   and speed icons by Delapouite, from [game-icons.net](https://game-icons.net),
   [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Redrawn small in two
   colors.
+- Boot kick icon by Lorc, from [game-icons.net](https://game-icons.net),
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - Poison, commander damage, energy and ticket icons, and the mana and planar die
   symbols, from the [Mana font](https://github.com/andrewgioia/mana) by Andrew
   Gioia, SIL OFL 1.1.

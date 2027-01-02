@@ -813,7 +813,7 @@ static void show_view()
         done();
         return;
     }
-    if (s_players < 2 || link_view_players(s_players, shown)) { show_seats(); return; }
+    if (s_players < 2 || link_view_players(s_players, shown, true)) { show_seats(); return; }
     s_whole = true;
     view_page();
 }
@@ -1032,7 +1032,7 @@ static void pick_page()
     lv_obj_set_style_pad_row(rows, 6, 0);
     s_local_dd = name_row(rows, "This device is", st.local_player, local_cb);
     s_opp_dd = st.view == (uint8_t)ViewMode::Double ? name_row(rows, "Opponent", st.opponent, opp_cb) : nullptr;
-    theme::button(rows, session_view_players(s_shown) > 1 ? "Change seating" : "Turn the board", lv_pct(100), 46, pick_more_cb, nullptr);
+    theme::button(rows, session_view_players(s_shown) > 1 ? "Change layout" : "Turn the board", lv_pct(100), 46, pick_more_cb, nullptr);
 }
 
 void ui_view_open(void (*changed)())
@@ -1048,7 +1048,7 @@ void ui_view_open(void (*changed)())
 static void show_seats()
 {
     const int n = s_players ? s_players : session_game().num_players();
-    s_tiles = link_view_players(n, s_shown);
+    s_tiles = link_view_players(n, s_shown, s_players != 0);
     // Not linked: a new game is for everyone at this board, also when a view with
     // fewer players was on (Single is left behind by linked boards, too).
     s_whole = !s_tiles && s_players;

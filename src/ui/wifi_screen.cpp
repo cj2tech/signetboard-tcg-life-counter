@@ -100,13 +100,41 @@ static const char *strength(int rssi)
     return W[wlan_bars(rssi)];
 }
 
-static const char *error_text()
+// What went wrong, and what to do about it. The codes are explained in the wiki (Troubleshooting).
+static const char *error_text(const char **tip)
 {
     switch (wlan_error()) {
-    case WlanError::WrongPassword: return "Wrong password";
-    case WlanError::NotFound:      return "Network not found";
-    case WlanError::OtherChannel:  return "Not on this table's channel";
-    default:                       return "Couldn't connect";
+    case WlanError::WrongPassword:
+        *tip = wlan_is_saved(wlan_ssid()) ? "This password worked before. The router may be busy or too far away, or its password was changed."
+                                          : "Capital and small letters count.";
+        return "Wrong password";
+    case WlanError::NotFound:
+        *tip = "It is out of range, switched off, or 5 GHz only. This device needs 2.4 GHz.";
+        return "Network not found";
+    case WlanError::NoAnswer:
+        *tip = "Move closer to the router, or restart it.";
+        return "The router doesn't answer";
+    case WlanError::NotHeard:
+        *tip = "The signal is strong, but the router can't hear this device. Restart both, and install the newest firmware.";
+        return "The router can't hear it";
+    case WlanError::Refused:
+        *tip = "It may have too many devices, or block new ones. Restarting it can help.";
+        return "The router refused";
+    case WlanError::NoAddress:
+        *tip = "The password is right, but the router gave no IP address. Restarting it can help.";
+        return "No IP address";
+    case WlanError::Security:
+        *tip = "Set the router to WPA2 or WPA3.";
+        return "Security type not supported";
+    case WlanError::OtherChannel:
+        *tip = "Join the same network as the host, or leave the table.";
+        return "Not on this table's channel";
+    case WlanError::Radio:
+        *tip = "Switch Wi-Fi off and on. If that doesn't help, restart the device.";
+        return "The radio didn't start";
+    default:
+        *tip = "Try again in a moment.";
+        return "Couldn't connect";
     }
 }
 
@@ -168,7 +196,9 @@ static char      s_text[WLAN_PASS_LEN];
 static int       s_max;             // most characters allowed
 static int       s_layer;
 static bool      s_shift, s_caps;
-static bool      s_hide;            // password shown as dots
+static bool      s_hide;            // password shown as stars
+static uint32_t  s_peek_at;         // ... but not the symbol typed last, typed at (0 = it too)
+static constexpr uint32_t PEEK_MS = 1500;
 static lv_obj_t *s_kb, *s_field_lbl, *s_hint, *s_eye;
 
 static void kb_build();
@@ -179,7 +209,7 @@ static void text_show()
     char b[WLAN_PASS_LEN + 2];
     int n = (int)strlen(s_text);
     bool dots = s_hide && s_page == PG_PASS;
-    for (int i = 0; i < n; i++) b[i] = dots ? '*' : s_text[i];
+    for (int i = 0; i < n; i++) b[i] = dots && !(s_peek_at && i == n - 1) ? '*' : s_text[i];
     b[n] = '|';
     b[n + 1] = 0;
     // Longer than the field: show the end, where the typing happens.
@@ -195,7 +225,7 @@ static void key_cb(lv_event_t *e)
     int n = (int)strlen(s_text);
     ui_sound_click();
     switch (k) {
-    case K_BACK: if (n) s_text[n - 1] = 0; break;
+    case K_BACK: if (n) s_text[n - 1] = 0; s_peek_at = 0; break;
     case K_SHIFT:                    // once = next letter, twice = caps lock, again = off
         if (s_caps) s_caps = s_shift = false;
         else if (s_shift) { s_caps = true; s_shift = false; }
@@ -206,7 +236,7 @@ static void key_cb(lv_event_t *e)
     case K_MORE:  s_layer = s_layer == L_NUM ? L_SYM : L_NUM; kb_build(); return;
     case K_DONE:  typed_done(); return;
     default:
-        if (n < s_max) { s_text[n] = (char)k; s_text[n + 1] = 0; }
+        if (n < s_max) { s_text[n] = (char)k; s_text[n + 1] = 0; s_peek_at = lv_tick_get() | 1; }
         if (s_shift) { s_shift = false; kb_build(); }
         break;
     }
@@ -374,6 +404,8 @@ static void build_info()
 static void show(Page p)
 {
     s_page = p;
+    s_hide = true;
+    s_peek_at = 0;
     if (p == PG_PASS) {
         s_max = WLAN_PASS_LEN - 2;   // 63
         type_page(s_net, s_other ? "Password (empty if it has none)" : "Password", theme::text_dim());
@@ -415,7 +447,7 @@ static void net_cb(lv_event_t *e)
 
 static void status_cb(lv_event_t *)
 {
-    if (!wlan_ssid()[0]) return;
+    if (!wlan_ssid()[0]) return;       // also when the radio is the problem
     ui_sound_click();
     snprintf(s_net, sizeof s_net, "%s", wlan_ssid());
     if (wlan_status() == WlanStatus::Connected) show(PG_INFO);
@@ -451,10 +483,16 @@ static void status_card(lv_obj_t *t)
         snprintf(buf, sizeof buf, "Connecting...");
     } else {
         lv_obj_align(theme::label(c, LV_SYMBOL_WARNING, &lv_font_montserrat_20, theme::bad()), LV_ALIGN_LEFT_MID, 14, 0);
-        snprintf(buf, sizeof buf, "%s%s", error_text(), wlan_error() == WlanError::WrongPassword ? ". Tap to retype it." : "");
+        const char *tip;
+        snprintf(buf, sizeof buf, "%s%s", error_text(&tip), wlan_error() == WlanError::WrongPassword ? ". Tap to retype it." : "");
         col = theme::bad();
+        char more[160];
+        const int why = wlan_reason();
+        int n = snprintf(more, sizeof more, "%s\nError W%d", tip, (int)wlan_error());
+        if (why) snprintf(more + n, sizeof more - n, " (reason %d)", why);
+        text(t, more, &lv_font_montserrat_14, theme::text_dim());
     }
-    lv_obj_align(name_label(c, wlan_ssid(), &lv_font_montserrat_18, theme::text(), 214), LV_ALIGN_LEFT_MID, 50, -11);
+    lv_obj_align(name_label(c, wlan_error() == WlanError::Radio ? "Wi-Fi" : wlan_ssid(), &lv_font_montserrat_18, theme::text(), 214), LV_ALIGN_LEFT_MID, 50, -11);
     lv_obj_align(theme::label(c, buf, &lv_font_montserrat_14, col), LV_ALIGN_LEFT_MID, 50, 13);
 }
 
@@ -550,6 +588,7 @@ static bool finger_down()
 
 static void wifi_timer_cb(lv_timer_t *)
 {
+    if (s_peek_at && lv_tick_elaps(s_peek_at) > PEEK_MS) { s_peek_at = 0; if (s_root && s_page == PG_PASS) text_show(); }
     wlan_tick();
     uint8_t ev = wlan_take_events();
     if (!s_tab) return;

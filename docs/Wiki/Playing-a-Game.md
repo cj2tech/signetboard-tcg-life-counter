@@ -47,7 +47,7 @@ The game then starts, and the board picks who goes first. In Kingdoms the King d
 step.
 
 The board remembers the seating for each number of players. To change it during a game, tap
-**Change seating** in **Settings > Game > Change view**. Life totals stay as they are.
+**Change layout** in **Settings > Game > Change view**. Life totals stay as they are.
 
 ## Life totals
 

@@ -10,6 +10,7 @@
 #include "ui.h"
 #include "theme.h"
 #include "../game/session.h"
+#include "../game/storage.h"
 #include "../hal/power.h"
 #include "../hal/screen.h"
 #include "../net/link.h"
@@ -21,6 +22,7 @@ static constexpr uint32_t HOLD_MS = 3000;
 static constexpr uint32_t HINT_MS = 2000;     // "Hold to wake"
 static constexpr uint32_t DRAWN_MS = 80;      // light on once the new picture is on the panel
 static constexpr uint32_t CLICK_MS = 250;     // the Sleep button's sound
+static constexpr uint32_t REBOOT_MS = 600;    // "Rebooting..." long enough to be read
 
 enum class State : uint8_t {
     On,
@@ -68,6 +70,27 @@ static void sleep_cb(lv_event_t *)
     if (!s_sleep_at) s_sleep_at = 1;
 }
 
+// Covers the screen, then restarts the board. Everything is saved first, and a
+// linked board finds its table again by itself (link_init).
+void ui_reboot()
+{
+    lv_obj_t *c = lv_obj_create(lv_layer_sys());
+    theme::plain(c);
+    lv_obj_set_size(c, LV_HOR_RES, LV_VER_RES);
+    lv_obj_set_style_bg_color(c, theme::bg(), 0);
+    lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_center(theme::label(c, "Rebooting...", &lv_font_montserrat_20, theme::text()));
+    lv_timer_set_repeat_count(lv_timer_create([](lv_timer_t *) { session_save_now(); storage_restart(); }, REBOOT_MS, nullptr), 1);
+}
+
+static void reboot_cb(lv_event_t *)
+{
+    ui_sound_click();
+    ask_close();
+    if (!update_busy()) ui_reboot();      // one may have started behind this prompt
+}
+
 static const char *link_warning()
 {
     if (!linked()) return nullptr;
@@ -113,6 +136,7 @@ static void ask_open()
     lv_obj_t *b = theme::button(box, "Sleep", lv_pct(100), 52, sleep_cb, nullptr);
     theme::set_fill(b, theme::accent());
     if (lv_color_brightness(theme::accent()) > 160) lv_obj_set_style_text_color(lv_obj_get_child(b, 0), lv_color_black(), 0);
+    theme::button(box, "Reboot", lv_pct(100), 48, reboot_cb, nullptr);
     theme::button(box, "Cancel", lv_pct(100), 48, cancel_cb, nullptr);
     ui_dim_wake();
     ui_sound_click();

@@ -335,6 +335,8 @@ WlanHw wlan_hw_state()
     if (s_join == WlanHw::Connected && !s_joined) { s_joined = true; s_channel = s_join_ch; }
     return s_join;
 }
+int  wlan_hw_reason() { return s_join == WlanHw::WrongPassword ? 15 : s_join == WlanHw::NotFound ? 201 : 0; }
+WlanError wlan_hw_error() { return s_join == WlanHw::WrongPassword ? WlanError::WrongPassword : WlanError::NotFound; }
 int  wlan_hw_rssi() { return -50; }
 void wlan_hw_ip(char *buf, int n) { snprintf(buf, n, "192.168.1.42"); }
 

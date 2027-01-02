@@ -84,7 +84,8 @@ struct StatusSettings {
     uint8_t outline;     // a MenuOutline
     uint8_t off;         // STATUS_* switched off; 0 = all on (default)
 };
-enum : uint8_t { STATUS_BANNER = 1, STATUS_SOUNDS = 2, STATUS_GRAY = 4 };   // GRAY: players whose board is away
+enum : uint8_t { STATUS_BANNER = 1, STATUS_SOUNDS = 2, STATUS_GRAY = 4, STATUS_JOIN_POPUP = 8 };   // GRAY: players whose board is away
+                                     // JOIN_POPUP off: a board that wants to join shows a notification with buttons
 MenuOutline session_outline();
 bool session_status_on(uint8_t what);
 void session_set_outline(MenuOutline o);
@@ -123,6 +124,7 @@ int  session_apply(const game::Change &c);
 bool session_undo();
 void session_new_game(const game::Setup &su, int players);
 void session_restart();              // back to starting life; a match keeps its score
+bool session_add_player();          // one more in the game that is on. Not on a joined board
 // Best of 3 (game::Game::match_step). Next also starts the turn tracker with that player.
 void session_match(game::MatchStep step, uint8_t arg = 0);
 void session_settings_changed();

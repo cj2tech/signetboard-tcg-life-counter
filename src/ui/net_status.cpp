@@ -314,7 +314,7 @@ static Look wifi_look(uint32_t now)
         if (strcmp(s_ssid, name)) snprintf(s_ssid, sizeof s_ssid, "%s", name);
         break;
     case WlanStatus::Connecting:
-        if (look == L_LOST && (!*name || !strcmp(name, s_ssid))) break;
+        if ((look == L_LOST || look == L_BAD) && (!*name || !strcmp(name, s_ssid))) break;
         if (look != L_GOOD || ms > 1500) look = L_BUSY;     // a short break is not worth a word
         if (look == L_BUSY && *name) snprintf(s_ssid, sizeof s_ssid, "%s", name);
         break;
@@ -334,8 +334,24 @@ static Look sync_look()
     case LinkStatus::Linked:  return L_GOOD;
     case LinkStatus::Joining: return L_BUSY;
     case LinkStatus::Lost:    return link_host_away() == LinkAway::Quiet ? L_LOST : L_BAD;
-    default:                  return L_OFF;
+    default:                  return link_enabled() ? L_PAUSED : L_OFF;     // on, but not at a table
     }
+}
+
+// Sync on the outline: the table, and for a moment the other boards that come and go.
+static Look     s_event = L_OFF;         // L_BUSY: someone joined or is back, L_BAD: gone
+static uint32_t s_event_at;
+static int      s_boards;                // linked boards, as last told
+// Hosting, and nobody is here yet or any more.
+static bool alone() { return link_status() == LinkStatus::Hosting && (link_boards() < 2 || s_boards < 2); }
+static void event(Look l, uint32_t now) { s_event = l == L_GOOD ? L_BUSY : l; s_event_at = now; }
+
+static Look sync_outline(Look l, uint32_t now)
+{
+    if (l != L_GOOD) { s_event = L_OFF; return l; }
+    for (int i = 0; i < session_game().num_players(); i++) if (link_away(i) == LinkAway::Quiet) return L_LOST;
+    if (s_event != L_OFF && now - s_event_at >= (s_event == L_BUSY ? SWING_MS : 4000)) s_event = L_OFF;
+    return s_event != L_OFF ? s_event : alone() ? L_PAUSED : l;
 }
 
 // ---------------------------------------------------------------- banner
@@ -434,6 +450,7 @@ static void banner_tick(uint32_t now)
     lv_obj_set_style_text_opa(s_ban_title, words, 0);
     lv_obj_set_style_text_opa(s_ban_text, words, 0);
     lv_obj_set_style_border_color(s_ban, swap ? lv_color_mix(look_color(s_msg.look), look_color(s_old.look), k) : look_color(s_msg.look), 0);
+    lv_obj_set_y(s_ban, 10 + ui_link_ask_h());
     lv_obj_set_style_opa(s_ban, s_ban_opa, 0);
     lv_obj_clear_flag(s_ban, LV_OBJ_FLAG_HIDDEN);
     if (ui_game_base()) { lv_obj_update_layout(s_ban); ui_rot_dirty(s_ban); }
@@ -455,6 +472,11 @@ static const char *boards_text()
     const int n = link_boards();
     snprintf(t, sizeof t, "Table %d, %d board%s", link_code(), n, n == 1 ? "" : "s");
     return t;
+}
+
+void ui_net_joining(const char *title)
+{
+    snprintf(say(A_SYNC, L_LOST, title)->text, sizeof s_msg.text, "Waiting for your answer");
 }
 
 static void wifi_say(Look l)
@@ -518,8 +540,10 @@ static void sync_say(Look l, bool again)
     Msg *m;
     const LinkAway host = link_host_away();
     switch (l) {
-    case L_GOOD: m = say(A_SYNC, l, again ? "Connected again" : link_status() == LinkStatus::Hosting ? "Hosting" : "Connected");
-                 snprintf(m->text, sizeof m->text, "%s", boards_text()); break;
+    case L_GOOD: m = say(A_SYNC, alone() ? L_PAUSED : l, again ? "Connected again" : link_status() == LinkStatus::Hosting ? "Hosting" : "Connected");
+                 if (alone()) snprintf(m->text, sizeof m->text, "Table %d, waiting for other boards", link_code());
+                 else snprintf(m->text, sizeof m->text, "%s", boards_text());
+                 break;
     case L_BUSY: m = say(A_SYNC, l, "Connecting..."); snprintf(m->text, sizeof m->text, "Joining table %d", link_code()); break;
     case L_LOST: m = say(A_SYNC, l, "Host lost"); snprintf(m->text, sizeof m->text, "Reconnecting to table %d...", link_code()); break;
     case L_BAD:  m = say(A_SYNC, l, host == LinkAway::Left ? "Host left the table" : "Host disconnected");
@@ -534,15 +558,15 @@ static void sync_tick(uint32_t now)
     static Look     told = L_OFF;
     static uint32_t game;
     static LinkAway away[game::MAX_PLAYERS];
-    static int      boards;
     static uint32_t boards_at, players_at;
     const Look l = sync_look();
     if (l != told) {
         const bool again = l == L_GOOD && (told == L_LOST || told == L_BAD);
         sound(l, told);
         told = l;
+        if ((l == L_PAUSED || l == L_OFF) && s_msg.about > A_WIFI) banner_hide();   // left the table: no more news from it
+        s_boards = link_boards();
         sync_say(l, again);
-        boards = link_boards();
         for (int i = 0; i < game::MAX_PLAYERS; i++) away[i] = link_away(i);
         return;
     }
@@ -557,17 +581,22 @@ static void sync_tick(uint32_t now)
         const LinkAway a = link_away(i);
         if (a != away[i]) { sound(a == LinkAway::No ? L_GOOD : L_BAD, away[i] == LinkAway::No ? L_OFF : L_BAD); away[i] = a; who[(int)a] |= (uint8_t)(1 << i); }
     }
-    for (int i = 0; i < 4; i++) if (who[i]) { players_say((LinkAway)i, who[i]); players_at = now; }
+    for (int i = 0; i < 4; i++) if (who[i]) {
+        players_say((LinkAway)i, who[i]);
+        players_at = now;
+        event(i == (int)LinkAway::No ? L_GOOD : L_BAD, now);
+    }
     // Other boards: someone joined, or one without players of its own is gone. What is said about players comes first.
     const int b = link_boards();
-    if (b == boards) { boards_at = now; return; }
+    if (b == s_boards) { boards_at = now; return; }
     if (now - boards_at < 1200) return;
     if (!players_at || now - players_at > 3000) {
-        Msg *m = say(A_SYNC, b > boards ? L_GOOD : L_BAD, b > boards ? "A board joined" : "A board left");
+        Msg *m = say(A_SYNC, b > s_boards ? L_GOOD : L_BAD, b > s_boards ? "A board joined" : "A board left");
         snprintf(m->text, sizeof m->text, "%s", boards_text());
         sound(m->look);
+        event(m->look, now);
     }
-    boards = b;
+    s_boards = b;
 }
 
 void ui_net_tick(bool covered)
@@ -575,7 +604,7 @@ void ui_net_tick(bool covered)
     const uint32_t now = lv_tick_get();
     static Look wifi_told = L_OFF;
     const Look w = wifi_look(now);
-    const Look y = sync_look();
+    const Look y = sync_outline(sync_look(), now);
     s_wifi = w;
     s_sync = y;
     for (int i = 0; i < 2; i++) half_set(s_half[i], session_outline() == MenuOutline::Off ? L_OFF : side_sync(i) ? y : w, now);

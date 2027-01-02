@@ -13,6 +13,7 @@ LV_FONT_DECLARE(font_counters_18);   // initiative only
 LV_FONT_DECLARE(font_counters_20);   // initiative only
 LV_FONT_DECLARE(font_counters_24);
 LV_FONT_DECLARE(font_icons_24);
+LV_FONT_DECLARE(font_kick_38);   // ICON_KICK only
 LV_FONT_DECLARE(font_role_14);   // the roles of Kingdoms, ICON_KING and on
 LV_FONT_DECLARE(font_role_24);
 LV_FONT_DECLARE(font_role_72);
@@ -61,6 +62,7 @@ LV_FONT_DECLARE(font_bold_19);   // Montserrat Bold, ASCII: warnings
 #define ICON_BANDIT   "\xEF\x9B\xBA"   // mask
 #define ICON_ASSASSIN "\xEF\x88\x9B"   // hat and glasses
 #define ICON_USURPER  "\xEF\x9B\x9E"   // raised fist
+#define ICON_KICK     "\xEE\x9C\xA0"   // a boot that kicks, font_kick_38 only
 #define ICON_MANA     "\xEE\x98\x80"   // white mana sun, from the Mana font (menu tab, 24 px only)
 
 namespace theme {

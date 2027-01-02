@@ -324,7 +324,16 @@ void session_new_game(const Setup &su, int players)
     clamp_players();
     touch_game();
     s_dirty_set = true;
+    link_share_out();       // boards that came late to the last game are in this one
     link_on_host_change();
+}
+
+bool session_add_player()
+{
+    if (link_is_client() || !s_game.add_player()) return false;
+    touch_game();
+    link_on_host_change();
+    return true;
 }
 
 void session_restart()

@@ -350,6 +350,10 @@ static void share_text(char *buf, size_t n, uint8_t mask, bool self)
         }
 }
 
+static lv_color_t kick_red() { return lv_color_hex(0x9B1C1C); }
+static void kick(uint32_t id);
+static void row_kick_cb(lv_event_t *e) { kick((uint32_t)(uintptr_t)lv_event_get_user_data(e)); }
+
 static void board_rows(lv_obj_t *b)
 {
     const Game &g = session_game();
@@ -359,7 +363,9 @@ static void board_rows(lv_obj_t *b)
         if (!link_board(i, &lb)) break;
         lv_obj_t *r = card(b, 58);
         // the players' colors, then which board, then what it shows
-        int x = 12;
+        const bool can_kick = link_status() == LinkStatus::Hosting && !lb.self;
+        const int left = can_kick ? 64 : 12;      // the kick button is there
+        int x = left;
         for (int p = 0; p < g.num_players(); p++)
             if (lb.mask & (1 << p)) {
                 lv_obj_t *d = dot(r, theme::player(g.player(p).color), 12);
@@ -368,7 +374,7 @@ static void board_rows(lv_obj_t *b)
             }
         if (!lb.mask) {
             lv_obj_t *l = theme::label(r, LV_SYMBOL_EYE_OPEN, &lv_font_montserrat_14, theme::text_dim());
-            lv_obj_align(l, LV_ALIGN_TOP_LEFT, 12, 6);
+            lv_obj_align(l, LV_ALIGN_TOP_LEFT, left, 6);
             x += 22;
         }
         bool named = lb.name[0] && strcasecmp(lb.name, "Player");
@@ -377,14 +383,21 @@ static void board_rows(lv_obj_t *b)
         else snprintf(buf, sizeof buf, "Board %d%s", lb.number, lb.host ? " (host)" : "");
         lv_obj_t *l = theme::label(r, buf, &lv_font_montserrat_16, theme::text());
         lv_obj_align(l, LV_ALIGN_TOP_LEFT, x + 4, 6);
-        l = theme::label(r, lb.want == LINK_W_AUTO ? "Shared out" : lb.want == LINK_W_CENTER ? "Center screen" : "Picked",
+        l = theme::label(r, lb.want == LINK_W_AUTO ? "Auto" : lb.want == LINK_W_CENTER ? "Spectating" : "Picked",
                          &lv_font_montserrat_14, lb.want == LINK_W_AUTO ? theme::good() : theme::text_dim());
         lv_obj_align(l, LV_ALIGN_TOP_RIGHT, -12, 8);
+        if (can_kick) {
+            lv_obj_t *k = theme::button(r, ICON_KICK, 46, 46, row_kick_cb, (void *)(uintptr_t)lb.id);
+            theme::set_fill(k, kick_red());
+            lv_obj_set_style_text_font(lv_obj_get_child(k, 0), &font_kick_38, 0);
+            lv_obj_set_style_text_color(lv_obj_get_child(k, 0), lv_color_white(), 0);
+            lv_obj_align(k, LV_ALIGN_LEFT_MID, 6, 0);
+        }
         share_text(buf, sizeof buf, lb.mask, lb.self);
         l = theme::label(r, buf, &lv_font_montserrat_14, theme::text_dim());
         lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-        lv_obj_set_width(l, 270);
-        lv_obj_align(l, LV_ALIGN_BOTTOM_LEFT, 12, -6);
+        lv_obj_set_width(l, 282 - left);
+        lv_obj_align(l, LV_ALIGN_BOTTOM_LEFT, left, -6);
     }
 }
 
@@ -404,7 +417,7 @@ static void build_host()
     } else {
         theme::set_fill(wide_btn(b, "New game", again_cb), theme::accent());
     }
-    wide_btn(b, "Change this board's players", my_players_cb);
+    wide_btn(b, "Change seating", my_players_cb);
     two_buttons(b, "Stop hosting", stop_cb, "Done", done_cb);
 }
 
@@ -483,11 +496,15 @@ static void build_join()
 // hosting or joined it changes this board's players.
 static bool picking_own() { return link_status() == LinkStatus::Hosting || link_is_client(); }
 
+static uint32_t s_seat_then;      // host: this board waits for the seating that is being picked
+
 static void choose(uint8_t want, uint8_t mask)
 {
     ui_sound_up();
     if (picking_own()) link_set_players(want, mask);
     else link_join(s_pick_code, want, mask);
+    link_admit(s_seat_then);
+    s_seat_then = 0;
     if (link_status() == LinkStatus::Hosting) show(link_started() ? PG_HOST : PG_LOBBY);
     else if (link_waiting()) show(PG_WAIT);
     else { ui_link_close(); ui_menu_close(); }
@@ -587,7 +604,7 @@ static void build_seat()
     const LinkGame *f = picked();
     char buf[48];
     snprintf(buf, sizeof buf, "Table %d", s_pick_code);
-    lv_obj_t *b = page(picking_own() ? "My players" : buf);
+    lv_obj_t *b = page(picking_own() ? "Seating" : buf);
     if (!f) {
         text(b, "That game is gone. Go back and pick another one.", &lv_font_montserrat_16, theme::text_dim());
         return;
@@ -595,11 +612,11 @@ static void build_seat()
     int n = f->num_players, rows = (n + 1) / 2;
     if (s_pick == PK_MENU) {
         text(b, "Which players are at this board?", &lv_font_montserrat_18, theme::text());
-        big_btn(b, LV_SYMBOL_SHUFFLE, "Share players out", "Split the players evenly between the boards", 72, true, join_auto_cb);
+        big_btn(b, LV_SYMBOL_SHUFFLE, "Auto seating", "Split the players evenly between the boards", 72, true, join_auto_cb);
         if (n > 1)
             focus_icon(big_btn(b, "", "Focus mode", "One player, plus the others' life totals", 72, false, focus_cb));
-        big_btn(b, LV_SYMBOL_EYE_OPEN, "No players", "Just show the whole table, like a center screen", 72, false, join_center_cb);
-        big_btn(b, LV_SYMBOL_LIST, "Pick players", "Choose who is at this board, up to 4", 72, false, list_cb);
+        big_btn(b, LV_SYMBOL_EYE_OPEN, "Spectate", "Just show the whole table, like a center screen", 72, false, join_center_cb);
+        big_btn(b, LV_SYMBOL_LIST, "Pick seats", "Choose who is at this board, up to 4", 72, false, list_cb);
         return;
     }
     text(b, s_pick == PK_FOCUS ? "Which player is at this board?" : "Which players are at this board?", &lv_font_montserrat_18, theme::text());
@@ -640,7 +657,7 @@ static void build_seat()
     }
     if (s_pick == PK_FOCUS) return;   // tapping the player is the choice
     int k = __builtin_popcount(s_pick_mask);
-    lv_obj_t *jb = theme::button(b, k ? "Next" : "Pick players above", lv_pct(100), 48, next_cb, nullptr);
+    lv_obj_t *jb = theme::button(b, k ? "Next" : "Pick seats above", lv_pct(100), 48, next_cb, nullptr);
     if (k) theme::set_fill(jb, theme::accent());
     else lv_obj_set_style_text_color(jb, theme::text_dim(), 0);
 }
@@ -682,7 +699,7 @@ static void build_joined()
     snprintf(buf, sizeof buf, "BOARDS  (%d linked)", link_boards());
     section(b, buf);
     board_rows(b);
-    wide_btn(b, "Change this board's players", my_players_cb);
+    wide_btn(b, "Change seating", my_players_cb);
     if (ls == LinkStatus::Lost) {
         text(b, "If the host board is off for good, this board can host the game instead. "
                 "The others then find it on their own.", &lv_font_montserrat_14, theme::text_dim());
@@ -719,7 +736,7 @@ static void build_lobby()
     board_rows(b);
     text(b, nb < 2 ? "Waiting for boards to join. Each one picks its players." :
                      "Each board picks its own players. They wait until you start.", &lv_font_montserrat_14, theme::text_dim());
-    wide_btn(b, "Change this board's players", my_players_cb);
+    wide_btn(b, "Change seating", my_players_cb);
     bool first = !link_started();
     lv_obj_t *st = theme::button(b, "Start game", lv_pct(100), 52, start_cb, nullptr);
     theme::set_fill(st, theme::accent());
@@ -738,11 +755,12 @@ static void build_wait()
     lv_obj_t *l = theme::label(c, "This is", &lv_font_montserrat_18, theme::text_dim());
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 14);
     int num = link_my_number();
+    const bool held = !num && link_started();   // joined a game that is on
     if (num) snprintf(buf, sizeof buf, "Board %d", num);
-    else snprintf(buf, sizeof buf, "Board ?");
+    else snprintf(buf, sizeof buf, held ? "a new board" : "Board ?");
     l = theme::label(c, buf, &lv_font_montserrat_32, theme::accent());
     lv_obj_align(l, LV_ALIGN_CENTER, 0, 4);
-    l = theme::label(c, "The host sees this number", &lv_font_montserrat_14, theme::text_dim());
+    l = theme::label(c, held ? "The host picks your seat" : "The host sees this number", &lv_font_montserrat_14, theme::text_dim());
     lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -12);
     lv_obj_t *r = lv_obj_create(b);
     theme::plain(r);
@@ -754,7 +772,7 @@ static void build_wait()
     lv_obj_set_style_arc_color(sp, theme::surface_hi(), 0);
     lv_obj_set_style_arc_color(sp, theme::accent(), LV_PART_INDICATOR);
     lv_obj_align(sp, LV_ALIGN_LEFT_MID, 2, 0);
-    const char *msg = link_status() == LinkStatus::Joining ? "Joining..." : "Waiting for the host to start";
+    const char *msg = held ? "Waiting for the host" : link_status() == LinkStatus::Joining ? "Joining..." : "Waiting for the host to start";
     l = theme::label(r, msg, &lv_font_montserrat_18, theme::text());
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 44, 0);
     char sh[64];
@@ -766,7 +784,7 @@ static void build_wait()
             snprintf(line, sizeof line, "This board: %s", sh);
             text(b, line, &lv_font_montserrat_16, theme::text());
         }
-    wide_btn(b, "Change this board's players", my_players_cb);
+    wide_btn(b, "Change seating", my_players_cb);
     theme::button(b, "Leave table", lv_pct(100), 44, leave_cb, nullptr);
 }
 
@@ -840,6 +858,8 @@ const char *ui_link_status_text()
 // update, the other one can send its version.
 static lv_obj_t *s_pop;
 static bool      s_pop_join;       // it is about the host this board wanted to join
+static bool      s_pop_lost;       // it is about the host this board lost
+static bool      s_pop_new;        // it is about a board that wants to join
 
 static void pop_close() { if (s_pop) lv_obj_del(s_pop); s_pop = nullptr; }
 
@@ -874,12 +894,11 @@ static void pop_button(lv_obj_t *c, const char *t, int to, bool main)
     if (l) lv_obj_set_style_text_color(l, theme::on(theme::accent()), 0);
 }
 
-// other: the other board's version, older or newer than this one
-static void popup(bool join, bool old, const char *body, const char *whose, const char *other)
+// The empty box
+static lv_obj_t *pop_box()
 {
     pop_close();
-    ui_sound_down();
-    s_pop_join = join;
+    s_pop_join = s_pop_lost = s_pop_new = false;
     s_pop = lv_obj_create(lv_layer_top());
     theme::plain(s_pop);
     lv_obj_set_size(s_pop, 320, 480);
@@ -898,6 +917,15 @@ static void popup(bool join, bool old, const char *body, const char *whose, cons
     lv_obj_set_style_pad_all(c, 14, 0);
     lv_obj_set_style_pad_row(c, 8, 0);
     lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
+    return c;
+}
+
+// other: the other board's version, older or newer than this one
+static void popup(bool join, bool old, const char *body, const char *whose, const char *other)
+{
+    lv_obj_t *c = pop_box();
+    ui_sound_down();
+    s_pop_join = join;
     lv_obj_t *head = lv_obj_create(c);
     theme::plain(head);
     lv_obj_set_size(head, lv_pct(100), 46);
@@ -949,6 +977,177 @@ static void host_popup(const LinkRefused &r)
     popup(false, r.version.cmp > 0, t, "Their", r.version.text[0] ? r.version.text : SILENT);
 }
 
+// ---------------------------------------------------------------- the host is gone
+
+static void lost_host_cb(lv_event_t *)
+{
+    pop_close();
+    ui_sound_up();
+    link_take_over();
+    if (in_tab()) show(PG_HOST);
+}
+static void lost_wait_cb(lv_event_t *) { ui_sound_click(); pop_close(); }
+static void lost_leave_cb(lv_event_t *e) { pop_close(); leave_cb(e); }
+
+// In the middle of a game, once each time the host goes. Goes away by itself when there is a host again.
+static void lost_tick()
+{
+    static bool told;
+    const LinkAway host = link_host_away();
+    if (host == LinkAway::No) {
+        told = false;
+        if (s_pop && s_pop_lost) pop_close();
+        return;
+    }
+    if (told || s_pop || host == LinkAway::Quiet || !link_started() || link_waiting() || ui_title_is_open()) return;
+    told = true;
+    lv_obj_t *c = pop_box();       // net_status.cpp plays the sound
+    s_pop_lost = true;
+    lv_obj_t *l = text(c, host == LinkAway::Left ? "Host left the table" : "Host disconnected", &lv_font_montserrat_20, theme::text());
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    text(c, "This board can host the game instead. Other boards find it on their own.", &lv_font_montserrat_16, theme::text());
+    big_btn(c, LV_SYMBOL_REFRESH, "Host it here", "Keep playing with the scores on this board", 80, true, lost_host_cb);
+    theme::button(c, "Keep waiting", lv_pct(100), 44, lost_wait_cb, nullptr);
+    theme::button(c, "Leave table", lv_pct(100), 44, lost_leave_cb, nullptr);
+}
+
+// ---------------------------------------------------------------- host: a new board in a game that is on
+
+static uint32_t s_new_id;          // the board the pop-up is about
+static void new_ok_cb(lv_event_t *) { ui_sound_up(); pop_close(); link_admit(s_new_id); }
+static void new_players_cb(lv_event_t *e) { pop_close(); s_seat_then = s_new_id; my_players_cb(e); }
+static void new_share_cb(lv_event_t *) { ui_sound_up(); pop_close(); link_share_out(); }
+static void kick(uint32_t board) { ui_sound_down(); link_kick(board); }   // the page it is on follows LINK_EV_STATUS
+static void new_kick_cb(lv_event_t *) { pop_close(); kick(s_new_id); }
+static void new_player_cb(lv_event_t *) { ui_sound_up(); pop_close(); link_add_player(s_new_id); }
+
+static const char *new_title(const LinkBoard &lb)
+{
+    static char t[48];
+    if (lb.name[0] && strcasecmp(lb.name, "Player")) snprintf(t, sizeof t, "%s wants to join", lb.name);
+    else snprintf(t, sizeof t, "A board wants to join");
+    return t;
+}
+
+static void joined_popup(const LinkBoard &lb)
+{
+    char t[96], sh[64];
+    lv_obj_t *c = pop_box();
+    s_pop_new = true;
+    lv_obj_align(c, LV_ALIGN_CENTER, 0, 18);   // the banner fits above it
+    ui_sound_up();
+    lv_obj_t *l = text(c, new_title(lb), &lv_font_montserrat_20, theme::text());
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    section(c, "THEIR BOARD WILL SHOW");
+    share_text(sh, sizeof sh, lb.mask, false);
+    text(c, sh, &lv_font_montserrat_16, theme::text());
+    text(c, "It waits until you choose.", &lv_font_montserrat_16, theme::text());
+    const Game &g = session_game();
+    const bool add = g.can_add_player();
+    s_new_id = lb.id;
+    if (add) {
+        snprintf(t, sizeof t, "Player %d joins this game with %d life", g.num_players() + 1, g.start_life(g.num_players()));
+        big_btn(c, LV_SYMBOL_PLUS, "Add a player", t, 80, true, new_player_cb);
+    }
+    wide_btn(c, LV_SYMBOL_SHUFFLE "  Auto seating", new_share_cb);
+    wide_btn(c, "Change seating", new_players_cb);
+    lv_obj_t *row = lv_obj_create(c);
+    theme::plain(row);
+    lv_obj_set_size(row, lv_pct(100), 44);
+    lv_obj_t *kb = wide_btn(row, "Kick board", new_kick_cb), *ok = wide_btn(row, "OK", new_ok_cb);
+    lv_obj_set_width(kb, lv_pct(48));
+    lv_obj_set_width(ok, lv_pct(48));
+    lv_obj_align(ok, LV_ALIGN_TOP_RIGHT, 0, 0);
+    theme::set_fill(kb, kick_red());
+    lv_obj_set_style_text_color(lv_obj_get_child(kb, 0), lv_color_white(), 0);
+    if (!add) theme::set_fill(ok, theme::accent());
+}
+
+// The same question as a notification (Settings > Device): the game goes on below it.
+static constexpr int ASK_H = 64;
+static lv_obj_t *s_ask;
+static uint32_t  s_ask_id, s_more_id;   // s_more_id: its pop-up was asked for
+
+int ui_link_ask_h() { return s_ask ? ASK_H + 6 : 0; }
+
+static void ask_close()
+{
+    if (!s_ask) return;
+    lv_obj_del(s_ask);
+    if (ui_game_base()) ui_rot_dirty(ui_game_base());
+}
+static void ask_more_cb(lv_event_t *) { ui_sound_click(); s_more_id = s_ask_id; }   // joined_tick() opens it
+static void ask_kick_cb(lv_event_t *) { ask_close(); kick(s_ask_id); }
+static void ask_ok_cb(lv_event_t *) { ui_sound_up(); ask_close(); link_share_out(); }
+
+static void ask_open(const LinkBoard &lb, lv_obj_t *parent)
+{
+    if (s_ask_id != lb.id) ui_sound_up();    // not again after a page that was open
+    s_ask_id = lb.id;
+    s_ask = lv_obj_create(parent);
+    lv_obj_add_event_cb(s_ask, [](lv_event_t *) { s_ask = nullptr; }, LV_EVENT_DELETE, nullptr);
+    theme::plain(s_ask);                     // looks like the banner (net_status.cpp)
+    lv_obj_add_flag(s_ask, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(s_ask, 308, ASK_H);
+    lv_obj_align(s_ask, LV_ALIGN_TOP_MID, 0, 10);
+    lv_obj_set_style_radius(s_ask, 12, 0);
+    lv_obj_set_style_bg_color(s_ask, lv_color_hex(0x0F171E), 0);
+    lv_obj_set_style_bg_opa(s_ask, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(s_ask, 2, 0);
+    lv_obj_set_style_border_color(s_ask, lv_color_hex(0xFFB020), 0);
+    lv_obj_t *l = theme::label(s_ask, new_title(lb), &lv_font_montserrat_16, lv_color_white());
+    lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(l, 128, 40);
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 12, 0);
+    static const struct { const char *icon; uint32_t color; const lv_font_t *font; lv_event_cb_t cb; } B[] = {
+        {"\xE2\x80\xA2\xE2\x80\xA2\xE2\x80\xA2", 0x39414F, &lv_font_montserrat_20, ask_more_cb},
+        {ICON_KICK, 0x9B1C1C, &font_kick_38, ask_kick_cb},
+        {LV_SYMBOL_OK, 0x15803D, &lv_font_montserrat_20, ask_ok_cb}};
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *b = theme::button(s_ask, B[i].icon, 48, 48, B[i].cb, nullptr);
+        theme::set_fill(b, lv_color_hex(B[i].color));
+        lv_obj_set_style_text_font(lv_obj_get_child(b, 0), B[i].font, 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(b, 0), lv_color_white(), 0);
+        lv_obj_align(b, LV_ALIGN_RIGHT_MID, -6 - (2 - i) * 54, 0);
+    }
+    if (ui_game_base()) ui_rot_dirty(ui_game_base());
+}
+
+// Joined board: the host sent it away.
+static void kicked_popup()
+{
+    link_stop();
+    if (in_tab()) show(PG_START);
+    else ui_link_close();
+    lv_obj_t *c = pop_box();
+    lv_obj_t *l = text(c, "Removed from the table", &lv_font_montserrat_20, theme::text());
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    text(c, "The host took this board off the table.", &lv_font_montserrat_16, theme::text());
+    theme::set_fill(wide_btn(c, "OK", lost_wait_cb), theme::accent());
+}
+
+// Host: a board that joins after Start game waits for the answer. The question goes when that board does.
+static void joined_tick()
+{
+    LinkBoard b;
+    const bool held = link_held(&b);
+    if (s_pop && s_pop_new && (!held || b.id != s_new_id)) pop_close();
+    if (!held) s_ask_id = s_more_id = 0;
+    const bool busy = s_pop || (s_root && s_page != PG_HOST) || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open() || ui_match_is_open()
+                      || ui_people_asks() || ui_planes_is_open() || ui_kingdom_is_open() || ui_quick_is_open();
+    lv_obj_t *const at = ui_game_base() && !s_root && !ui_menu_is_open() ? ui_game_base() : lv_layer_top();
+    if (!held || busy || b.id != s_ask_id || b.id == s_more_id || (s_ask && lv_obj_get_parent(s_ask) != at)) ask_close();
+    if (!held || busy) return;
+    s_seat_then = 0;
+    if (!session_status_on(STATUS_JOIN_POPUP) && s_more_id != b.id) {
+        if (!s_ask) ask_open(b, at);
+        return;
+    }
+    if (s_more_id != b.id) ui_net_joining(new_title(b));
+    s_more_id = 0;                   // back from Change seating: the notification again
+    joined_popup(b);
+}
+
 static void versions_tick()
 {
     static uint32_t told[LINK_MAX_BOARDS];   // host: once for each board at this table
@@ -976,6 +1175,7 @@ static void link_timer_cb(lv_timer_t *)
     link_tick();
     uint8_t ev = link_take_events();
     if (ev & LINK_EV_ENDED) { ui_end_game(); return; }
+    if (link_kicked()) { kicked_popup(); ev |= link_take_events(); }
     bool pick = ev & LINK_EV_PICK;   // last, on top of what the rest changes
     if (ev & LINK_EV_REBUILD) {
         ui_player_panel_close();
@@ -1007,6 +1207,8 @@ static void link_timer_cb(lv_timer_t *)
         }
     }
     if (pick) ui_pick_from_link();
+    lost_tick();
+    joined_tick();
     versions_tick();
     ui_away_tick();
     ui_net_tick(s_root || ui_quick_is_open() || ui_menu_is_open() || ui_title_is_open() || ui_start_is_open() || ui_pick_is_open() || ui_match_is_open()

@@ -21,12 +21,14 @@ static constexpr int      TRIES = 2;     // the first try often fails for no rea
 static Store      s_st;
 static WlanStatus s_status = WlanStatus::Off;
 static WlanError  s_error = WlanError::None;
+static int        s_reason = 0;
 static uint8_t    s_events = 0;
 static bool       s_paused = false;     // wlan_pause()
 static bool       s_hw = false;          // our radio is running
 static char       s_ssid[WLAN_SSID_LEN], s_pass[WLAN_PASS_LEN];
-static bool       s_hidden, s_user;      // s_user: asked for on screen (errors are shown)
+static bool       s_hidden;
 static int        s_tries;
+static bool       s_unheard;             // a try got no answer
 static uint32_t   s_try_start, s_next_try;   // s_next_try: 0 = trying now
 static bool       s_scan_part;           // the list is from one channel only
 static bool       s_scan_want, s_scanning, s_scan_done, s_scan_auto;
@@ -101,6 +103,16 @@ static void stop_hw()
 
 static void look_soon(uint32_t ms) { s_auto_at = now() + ms; }
 
+// The radio itself does, or doesn't do what it should.
+static void radio_ok(bool ok)
+{
+    if (ok ? s_error != WlanError::Radio : s_error == WlanError::Radio || s_status != WlanStatus::Idle) return;
+    s_error = ok ? WlanError::None : WlanError::Radio;
+    s_reason = 0;
+    s_ssid[0] = 0;
+    s_events |= WLAN_EV_STATUS;
+}
+
 // ---------------------------------------------------------------- connecting
 
 // Joined to a table on another channel: ask the host (through link.cpp) to
@@ -126,7 +138,7 @@ static void try_now()
     wlan_hw_connect(s_ssid, s_pass, s_ch, s_ch ? s_bssid : nullptr);
 }
 
-static void start(const char *ssid, const char *pass, bool hidden, bool user)
+static void start(const char *ssid, const char *pass, bool hidden)
 {
     stop_scan();
     char p[WLAN_PASS_LEN];
@@ -134,13 +146,13 @@ static void start(const char *ssid, const char *pass, bool hidden, bool user)
     copy(s_ssid, ssid, sizeof s_ssid);
     copy(s_pass, p, sizeof s_pass);
     s_hidden = hidden;
-    s_user = user;
     s_ch = 0;
     for (int i = 0; i < s_found_n; i++)
         if (!strcmp(s_found[i].ssid, s_ssid)) { s_ch = s_found[i].channel; memcpy(s_bssid, s_found[i].bssid, 6); }
     s_want_ch = 0;
     s_try_start = now();
     s_tries = 0;
+    s_unheard = false;
     s_error = WlanError::None;
     s_status = WlanStatus::Connecting;
     s_events |= WLAN_EV_STATUS;
@@ -149,19 +161,31 @@ static void start(const char *ssid, const char *pass, bool hidden, bool user)
     if (!s_next_try) s_next_try = 1;
 }
 
+static constexpr int STRONG = -65;   // dBm: close enough that distance isn't the problem
+
+static bool strong_signal()
+{
+    for (int i = 0; i < s_found_n; i++) if (!strcmp(s_found[i].ssid, s_ssid)) return s_found[i].rssi >= STRONG;
+    return false;
+}
+
 static void failed(WlanError e)
 {
+    if (e == WlanError::NoAnswer) s_unheard = true;
+    s_reason = e == WlanError::OtherChannel ? 0 : wlan_hw_reason();
     wlan_hw_disconnect();
     if (s_tries < TRIES) {
         s_next_try = now() + RETRY_GAP_MS;
         if (!s_next_try) s_next_try = 1;
         return;
     }
+    // Half-heard, the router may also refuse or give no address.
+    if (s_unheard && strong_signal() && (e == WlanError::NoAnswer || e == WlanError::Refused || e == WlanError::NoAddress)) e = WlanError::NotHeard;
     int i = saved_index(s_ssid);
-    if (e == WlanError::WrongPassword && i >= 0) s_bad |= (uint8_t)(1 << i);   // don't keep trying it
+    if (e == WlanError::WrongPassword && i >= 0) s_bad |= (uint8_t)(1 << i);   // others first: see join_saved()
     bool wait = e == WlanError::OtherChannel && i >= 0;   // saved: connects once it can
     if (wait) { s_home_ch = s_ch; s_want_ch = s_ch; }
-    if ((s_user && !wait) || e == WlanError::WrongPassword) s_error = e;
+    if (!wait) s_error = e;
     else s_ssid[0] = 0;
     memset(s_pass, 0, sizeof s_pass);
     set_status(wait ? WlanStatus::Paused : WlanStatus::Idle);
@@ -179,11 +203,11 @@ static void connecting_tick()
         remember();
         set_status(WlanStatus::Connected);
         break;
-    case WlanHw::WrongPassword: failed(WlanError::WrongPassword); break;
-    case WlanHw::NotFound:      failed(WlanError::NotFound); break;
-    case WlanHw::Lost:          failed(WlanError::Failed); break;
+    case WlanHw::WrongPassword:
+    case WlanHw::NotFound:
+    case WlanHw::Lost: failed(wlan_hw_error()); break;
     case WlanHw::Working:
-        if (now() - s_try_start > CONNECT_MS) { s_tries = TRIES; failed(WlanError::Failed); }
+        if (now() - s_try_start > CONNECT_MS) { s_tries = TRIES; failed(wlan_hw_error()); }
         break;
     }
 }
@@ -220,19 +244,24 @@ static void join_saved()
     for (int i = 0; i < s_found_n; i++) {
         int k = saved_index(s_found[i].ssid);
         if (k < 0 || (s_bad & (1 << k)) || !s_found[i].supported) continue;
-        start(s_st.net[k].ssid, s_st.net[k].pass, s_st.net[k].hidden, false);
+        start(s_st.net[k].ssid, s_st.net[k].pass, s_st.net[k].hidden);
         return;
     }
     for (int k = 0; k < s_st.count; k++)
         if (s_st.net[k].hidden && !(s_bad & (1 << k))) {
             if (s_rule > 0) break;   // can't tell which channel it is on
-            start(s_st.net[k].ssid, s_st.net[k].pass, true, false);
+            start(s_st.net[k].ssid, s_st.net[k].pass, true);
             return;
         }
     if (s_rule > 0 && s_home_ch && s_home_ch != s_rule) {   // not here because the table is elsewhere
         s_want_ch = s_home_ch;
         set_status(WlanStatus::Paused);
     }
+    // A slow router looks like a wrong password, and this one worked before: try again next time.
+    s_bad = 0;
+    if (s_error == WlanError::None || !s_ssid[0]) return;
+    for (int i = 0; i < s_found_n; i++) if (!strcmp(s_found[i].ssid, s_ssid)) return;
+    if (!s_scan_part && s_error != WlanError::NotFound) { s_error = WlanError::NotFound; s_reason = 0; s_events |= WLAN_EV_STATUS; }
 }
 
 static void scan_tick()
@@ -249,6 +278,7 @@ static void scan_tick()
             s_scan_done = !s_scan_part;
         }
         wlan_hw_scan_free();
+        radio_ok(n >= 0);
         s_events |= WLAN_EV_FOUND;
         bool join = s_scan_auto && (s_status == WlanStatus::Idle || s_status == WlanStatus::Paused) && n >= 0;
         s_scan_auto = false;
@@ -258,6 +288,7 @@ static void scan_tick()
     if (s_scan_want) {
         s_scan_want = false;
         s_scanning = wlan_hw_scan_start(s_scan_auto && s_rule > 0 ? s_rule : 0);   // at a table: a quick look on its channel only
+        if (!s_scanning) radio_ok(false);
         s_events |= WLAN_EV_FOUND;
     }
 }
@@ -306,6 +337,7 @@ void wlan_tick()
     if (!s_hw) {
         if (!due(s_auto_at)) return;
         s_hw = wlan_hw_begin();
+        radio_ok(s_hw);
         if (!s_hw) { look_soon(RECONNECT_MIN_MS); return; }
         s_auto_wait = RECONNECT_MIN_MS;
         set_status(WlanStatus::Idle);
@@ -395,6 +427,7 @@ int wlan_want_channel() { return s_want_ch; }
 
 WlanStatus  wlan_status() { return s_status; }
 WlanError   wlan_error() { return s_error; }
+int         wlan_reason() { return s_error == WlanError::None ? 0 : s_reason; }
 const char *wlan_ssid() { return s_ssid; }
 int         wlan_rssi() { return s_status == WlanStatus::Connected ? wlan_hw_rssi() : -100; }
 int         wlan_bars(int rssi) { return rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -78 ? 2 : 1; }
@@ -422,7 +455,7 @@ void wlan_connect(const char *ssid, const char *pass, bool hidden)
         if (i >= 0) { pass = s_st.net[i].pass; hidden = s_st.net[i].hidden; }
         else pass = "";
     }
-    start(ssid, pass, hidden, true);
+    start(ssid, pass, hidden);
 }
 
 void wlan_forget(const char *ssid)

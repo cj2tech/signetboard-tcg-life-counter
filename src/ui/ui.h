@@ -126,6 +126,7 @@ void ui_dim_wake();                    // full light again, for something worth 
 // The added power button: lock, unlock, sleep (power_button.cpp)
 void ui_power_init();
 void ui_power_test(void (*pressed)());   // a press only calls this, no locking; nullptr = normal again
+void ui_reboot();                          // saves everything and restarts the board
 bool ui_locked();                      // screen and touch off, or asleep
 
 const char *ui_link_status_text();     // "Hosting table 47", "Not linked", ...
@@ -199,6 +200,8 @@ bool ui_quick_is_open();
 void ui_net_build(lv_obj_t *scr, lv_point_t menu);   // the outline around the menu button
 lv_obj_t *ui_net_outline();       // nullptr without one
 void ui_net_tick(bool covered);   // covered: something is over the game
+void ui_net_joining(const char *title);   // banner: a board wants to join
+int ui_link_ask_h();              // the notification with buttons (link_screen.cpp): banners go below it; 0 = none
 void ui_net_picture(lv_obj_t *parent);   // Settings: which half is which
 void ui_net_picture_refresh();    // ... after session_set_outline()
 void ui_away_tick();              // players whose board is away turn gray (game_screen.cpp)

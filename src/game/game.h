@@ -248,6 +248,10 @@ public:
     void new_game(const Setup &su, int num_players, uint32_t game_id);
     // Same players and mode, everyone back to starting values. A match keeps its score.
     void restart(uint32_t game_id);
+    // One more seat in the game that is on, after the last player: starting life, last in the round.
+    // Not with fixed sides or roles, nor in a match.
+    bool can_add_player() const { return s_.num_players < MAX_PLAYERS && !pairs() && !kingdom() && !s_.best_of_3; }
+    bool add_player();
 
     // Best of 3. False if it doesn't fit where the match is, like the same
     // answer from two linked boards. new_id: for the steps that start a game.

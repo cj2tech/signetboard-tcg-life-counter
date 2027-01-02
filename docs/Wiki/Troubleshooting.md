@@ -56,7 +56,7 @@ host shows its table code, and that their versions
 link. Update the older one with the buttons in the message, or in **Settings > Update**.
 
 **It says "Host lost".** Turn the host back on, or choose **Host it here** in
-**Settings > Sync** on another board.
+the pop-up or in **Settings > Sync** on another board.
 
 ## Wi-Fi
 
@@ -65,6 +65,25 @@ link. Update the older one with the buttons in the message, or in **Settings > U
 
 **Wi-Fi says "Paused".** The board is at a table that uses another channel. Join the same
 network as the host, or leave the table. See [[Linking Boards]].
+
+### Wi-Fi error codes
+
+If the board can't connect, **Settings > Wi-Fi** shows the reason and a code.
+
+| Code | What it means | What to do |
+|---|---|---|
+| W1 | Wrong password | Type it again. Capital and small letters count |
+| W2 | Network not found | Move closer. The router must be on and use 2.4 GHz |
+| W3 | The router doesn't answer, and the signal is weak | Move closer, or restart the router |
+| W4 | The router refused | It may have too many devices or block new ones. Restart it |
+| W5 | The router gave no IP address | Restart the router |
+| W6 | Security type not supported | Set the router to WPA2 or WPA3 |
+| W7 | Not on this table's channel | Join the host's network, or leave the table |
+| W8 | The radio didn't start | Switch Wi-Fi off and on, or restart the board |
+| W9 | Something else | Try again in a moment |
+| W10 | The signal is strong, but the router can't hear the board | Restart both, and install the newest firmware |
+
+A number after the code, such as "reason 2", is the Wi-Fi chip's own code. Add it if you report a problem.
 
 ## Updating
 

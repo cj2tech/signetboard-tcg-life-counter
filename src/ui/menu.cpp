@@ -6,6 +6,7 @@
 #include "trackers.h"
 #include "../game/session.h"
 #include "../net/link.h"
+#include "../net/update.h"
 #include "../hal/audio.h"
 #include "../hal/screen.h"
 #include <stdio.h>
@@ -705,6 +706,27 @@ static void theme_cb(lv_event_t *e)
     lv_async_call(theme_apply_cb, nullptr);   // rebuilds the menu we are inside
 }
 
+static void reboot_cb(lv_event_t *)
+{
+    ui_sound_click();
+    if (update_busy()) {
+        static const char *btns[] = {"OK", ""};
+        msg_box("Update in progress", "Wait until it is done, then reboot.", btns,
+                [](lv_event_t *e) { ui_sound_click(); lv_msgbox_close(lv_event_get_current_target(e)); }, nullptr);
+        return;
+    }
+    const bool table = link_status() == LinkStatus::Hosting || link_is_client();
+    ui_ask("Reboot?", table ? "Your game and settings are saved. This device goes back to its table by itself."
+                            : "Your game and settings are saved.",
+           [](lv_event_t *e) {
+               lv_obj_t *m = lv_event_get_current_target(e);
+               const bool yes = lv_msgbox_get_active_btn(m) == 0;
+               ui_sound_click();
+               lv_msgbox_close(m);
+               if (yes && !update_busy()) ui_reboot();
+           }, nullptr);
+}
+
 // Factory reset: a box that says what is erased, and a red button that has to
 // be held down for RESET_HOLD_MS (a bar fills up) so a stray tap does nothing.
 static constexpr int RESET_HOLD_MS = 2000;
@@ -1070,6 +1092,8 @@ static void status_cb(lv_event_t *e)
     ui_sound_click();
 }
 
+static void join_ask_cb(lv_event_t *e) { session_set_status(STATUS_JOIN_POPUP, !lv_dropdown_get_selected(lv_event_get_target(e))); }
+
 static void about_cb(lv_event_t *) { ui_sound_click(); ui_about_open(); }
 
 static void build_settings_tab(lv_obj_t *tab)
@@ -1097,6 +1121,7 @@ static void build_settings_tab(lv_obj_t *tab)
     ui_switch_row(tab, "Banner", session_status_on(STATUS_BANNER), status_cb, STATUS_BANNER);
     ui_switch_row(tab, "Status sounds", session_status_on(STATUS_SOUNDS), status_cb, STATUS_SOUNDS);
     ui_switch_row(tab, "Gray out lost players", session_status_on(STATUS_GRAY), status_cb, STATUS_GRAY);
+    lock_dropdown(tab, "Board joins", "Pop-up\nNotification", session_status_on(STATUS_JOIN_POPUP) ? 0 : 1, 150, join_ask_cb);
     tab = section(page, "SOUND");
     switch_row(tab, "Button sounds", st.sound, sound_cb);
     slider_row(tab, "Volume", st.volume, 0, volume_cb);
@@ -1146,6 +1171,7 @@ static void build_settings_tab(lv_obj_t *tab)
     lv_obj_t *ab = theme::button(tab, nullptr, lv_pct(100), 48, about_cb, nullptr);
     lv_obj_align(theme::label(ab, "About", &lv_font_montserrat_16, theme::text()), LV_ALIGN_LEFT_MID, 10, 0);
     lv_obj_align(theme::label(ab, LV_SYMBOL_RIGHT, &lv_font_montserrat_16, theme::text_dim()), LV_ALIGN_RIGHT_MID, -10, 0);
+    theme::button(tab, "Reboot", lv_pct(100), 48, reboot_cb, nullptr);
     lv_obj_t *fr = theme::button(tab, "Factory Reset", lv_pct(100), 48, reset_open_cb, nullptr);
     theme::set_fill(fr, reset_red());
     lv_obj_set_style_text_color(fr, lv_color_white(), 0);   // white on red in every theme

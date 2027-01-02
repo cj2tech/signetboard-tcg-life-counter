@@ -230,7 +230,7 @@ when you or a saved player is in the game. Best of 3 and Kingdoms are saved by t
   commander damage, roles, card sets) and turn tracker. **New game** here plays the picked
   game mode and asks for the rest.
 - **Device:** return to the title page, wireless indicators, sound, brightness,
-  auto dim, lock and sleep, undo time, battery, theme, About and factory reset.
+  auto dim, lock and sleep, undo time, battery, theme, About, reboot and factory reset.
 - **Sync:** link boards (see below).
 - **Wi-Fi:** off by default. The board remembers up to five networks. The game does
   not need it.
@@ -255,7 +255,7 @@ Without a button, choose **Tap**.
 | Quad | Four players |
 | All | The whole table |
 
-Pick one with **Change view** in **Settings > Game**. The same page has **Change seating**.
+Pick one with **Change view** in **Settings > Game**. The same page has **Change layout**.
 
 Solo and Focus also ask how the board is turned: **Upright**, **Turned left** or **Turned
 right**. That turns the game screen and the player page; the menu stays upright. Change it
@@ -278,12 +278,17 @@ Boards talk to each other directly, so no Wi-Fi network is needed.
    starting life and its players. It shows a two-digit table code. **Host this game** links boards to the game
    that is on and keeps the scores.
 2. On the others, choose **Join a game**, tap that code and pick their players.
-   **Focus mode** shows one player, with the others' life totals above. **Pick players**
+   **Focus mode** shows one player, with the others' life totals above. **Pick seats**
    also asks how they sit around that board.
 3. Press **Start game** on the host.
 
+A board that joins later waits until the host answers a pop-up: **Add a player** gives it a new
+player, **OK** lets it in as it is, and **Kick board** keeps it out. The red boot button next to
+a board in the lobby or in **Settings > Sync** takes that board off the table.
+Prefer a notification to the pop-up? Set **Board joins** in **Settings > Device**.
+
 The outline around the menu button shows Wi-Fi (left half) and sync (right half), or all of it
-shows the one that is on. Green is connected, white is connecting, orange is lost, red needs you, gray is paused. A banner and a
+shows the one that is on. Green is connected, white is connecting, orange is lost, red needs you, gray is paused, or sync with no other board. A banner and a
 sound tell you when it changes. Players whose board drops out turn gray, and their name says
 **Reconnecting...**, **Disconnected** or **Left**.
 
@@ -296,7 +301,7 @@ to **Who won?** counts on all boards.
 **End game** in **Settings > Game** ends the game on every board when the host taps it. On
 another board, only that board leaves.
 
-If the host is lost, choose **Host it here** on another board to keep playing.
+If the host leaves or is lost, a pop-up on the other boards offers **Host it here** to keep playing.
 
 ## Updating
 
@@ -318,6 +323,10 @@ page. It never turns Wi-Fi on by itself. Switch off **Update notifications**
      type its code.
 
   Linked boards leave the table meanwhile and come back when it is done.
+
+## Reboot
+
+**Settings > Device > Reboot** restarts the board. The game and settings are kept.
 
 ## Factory reset
 

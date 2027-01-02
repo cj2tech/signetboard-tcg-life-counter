@@ -22,7 +22,20 @@ enum class WlanStatus : uint8_t {
     Connecting,
     Connected,
 };
-enum class WlanError : uint8_t { None, WrongPassword, NotFound, Failed, OtherChannel };   // why the last connect() failed
+// Why it isn't connected. The numbers are the codes on the screen (W1 to W10) and in the wiki: don't change them.
+enum class WlanError : uint8_t {
+    None = 0,
+    WrongPassword = 1,
+    NotFound = 2,
+    NoAnswer = 3,      // the router doesn't answer, or stopped to
+    Refused = 4,       // the router says no
+    NoAddress = 5,     // let in, but no IP address came
+    Security = 6,      // a kind of security this board can't use
+    OtherChannel = 7,  // not on the linked table's channel
+    Radio = 8,         // the radio doesn't start, or can't look for networks
+    Failed = 9,        // anything else, see wlan_reason()
+    NotHeard = 10,     // no answer although its signal is strong: it can't hear this board
+};
 
 struct WlanNet {
     char   ssid[WLAN_SSID_LEN];
@@ -39,7 +52,8 @@ void       wlan_tick();              // call often (every 20-50 ms)
 bool       wlan_enabled();
 void       wlan_enable(bool on);     // saved
 WlanStatus wlan_status();
-WlanError  wlan_error();             // for wlan_ssid(); None once a new attempt starts
+WlanError  wlan_error();             // for wlan_ssid() (Radio: no network); None once a new attempt starts
+int        wlan_reason();            // the Wi-Fi driver's own number for it, 0 = none
 const char *wlan_ssid();             // network connected to, being joined, or that failed last ("" = none)
 int        wlan_rssi();              // signal of the current connection, dBm
 void       wlan_ip(char *buf, int n);   // "192.168.1.20" ("" when not connected)
@@ -80,5 +94,7 @@ void   wlan_hw_scan_free();
 void   wlan_hw_connect(const char *ssid, const char *pass, int channel, const uint8_t *bssid);   // 0, nullptr: look for it
 void   wlan_hw_disconnect();
 WlanHw wlan_hw_state();
+WlanError wlan_hw_error();                   // why the attempt failed, or takes too long
+int    wlan_hw_reason();
 int    wlan_hw_rssi();
 void   wlan_hw_ip(char *buf, int n);

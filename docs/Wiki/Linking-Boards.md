@@ -20,12 +20,38 @@ To link boards in the middle of a game, choose **Host this game** instead. It ke
 
 | Choice | What it does |
 |---|---|
-| Share players out | Splits the players evenly between the boards |
+| Auto seating | Splits the players evenly between the boards |
 | Focus mode | One player, with the others' life totals above |
-| No players | Shows the whole table, like a center screen |
-| Pick players | This board shows the ones you tap, up to four. **Next** asks how they sit, or Focus or Solo for one player |
+| Spectate | Shows the whole table, like a center screen |
+| Pick seats | This board shows the ones you tap, up to four. **Next** asks how they sit, or Focus or Solo for one player |
 
 You can change this later in **Settings > Sync**.
+
+### Joining after the start
+
+Boards can also join after the game has started. The new board waits until the host answers a
+pop-up, and nobody else's view changes until then:
+
+| Choice | What it does |
+|---|---|
+| Add a player | One more player joins with the starting life, last in the turn order, and the new board shows them |
+| Auto seating | Splits the players evenly between all boards |
+| Change seating | Picks the players on the host first, then lets the board in |
+| Kick board | Keeps the board out. It can ask again |
+| OK | Lets the board in. It shows the players it picked, or ones no other board shows, or the whole table |
+
+**Add a player** is not there with eight players, in team modes, in Kingdoms or in a best of 3. A
+board that was let in before comes back without asking, and a new game lets in every board that waits.
+
+To keep playing while a board waits, set **Board joins** to **Notification** in **Settings > Device**
+(**Pop-up** is the default). Only a notification shows then, until the host answers it: the three dots
+open the pop-up, the boot kicks the board, and the check lets it in with **Auto seating**.
+
+### Kicking a board
+
+On the host, the red boot button next to a board in the lobby or in **Settings > Sync** takes that
+board off the table. The others go on playing, and it can join again. A board on an older version
+stays on "Joining..." until someone taps **Leave table** on it.
 
 ### Names
 
@@ -64,12 +90,12 @@ Under **Wireless indicators** in **Settings > Device** you can pick what it show
 
 | Color | Wi-Fi | Sync |
 |---|---|---|
-| Green | Connected | Hosting, or connected to the table |
-| White, moving | Connecting | Joining a table |
-| Orange | Lost, looking for the network | Host lost, reconnecting |
-| Red | Wrong password | Host disconnected or left |
-| Gray | Paused, see [With Wi-Fi](#with-wi-fi) | |
-| No outline | Off, or no network saved | Off, or not linked |
+| Green | Connected | Connected to other boards |
+| White, moving | Connecting | Joining a table. At the table: a player joined or is back |
+| Orange | Lost, looking for the network | Host or a player lost, reconnecting |
+| Red | Wrong password | Host disconnected or left. For 4 seconds: a player disconnected or left |
+| Gray | Paused, see [With Wi-Fi](#with-wi-fi) | On, but no other board is connected |
+| No outline | Off, or no network saved | Off |
 
 A banner at the top says what changed for about 4 seconds, with a sound when something connects
 or is lost.
@@ -87,9 +113,9 @@ The banner, the sounds and the gray players each have a switch in the same place
 
 ## If the host is gone
 
-The other boards show **Host lost** and keep trying. If the host is off for good, open
-**Settings > Sync** on another board and choose **Host it here**. It keeps the scores, and
-the other boards find it by themselves.
+The other boards show **Host lost** and keep trying. When the host leaves, or is away for 10
+seconds, a pop-up offers **Host it here**. It keeps the scores, and the other boards find it by
+themselves. After **Keep waiting**, the same button is in **Settings > Sync**.
 
 ## With Wi-Fi
 

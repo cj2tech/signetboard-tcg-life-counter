@@ -41,7 +41,7 @@ On the **Change view** page:
 | This device is | The player this board belongs to |
 | Opponent | Duo only: the other player |
 | Turn the board | Solo and Focus: upright, or turned to the left or right |
-| Change seating | Who sits where. The game goes on. Not shown with one tile |
+| Change layout | Who sits where. The game goes on. Not shown with one tile |
 
 ## Device
 
@@ -49,7 +49,8 @@ On the **Change view** page:
 
 - **Return to Title**: opens the [title page](Playing-a-Game#title-page). The game is kept.
 - **Wireless indicators**: what the outline around the menu button shows, and switches for the
-  banner, the status sounds and graying out players whose board is lost. See
+  banner, the status sounds and graying out players whose board is lost. **Board joins** picks a
+  pop-up or a notification when a board wants to join your game. See
   [Wi-Fi and sync status](Linking-Boards#wi-fi-and-sync-status).
 - **Sound**: button sounds and volume.
 - **Brightness**: a darker screen makes the battery last longer.
@@ -125,6 +126,10 @@ Wi-Fi is only needed for [updates from GitHub](Updating), and it is off by defau
 1. Turn it on, tap your network and type its password.
 2. For a hidden network, tap **Other network** and type its name.
 
+The password is hidden while you type, except for the last symbol. Tap the eye to see all of it.
+If the board can't connect, it says why: see
+[Wi-Fi error codes](Troubleshooting#wi-fi-error-codes).
+
 The board remembers up to five networks. Tap a saved one to forget it. It uses 2.4 GHz
 Wi-Fi, so it does not see 5 GHz networks. Networks marked **Not supported**, such as work
 or school ones that ask for a user name, do not work.
@@ -137,6 +142,12 @@ Installs a new version. See [[Updating]].
 on GitHub. **Update pop-up** shows what's new, once for each version. Both are on by default, and
 the board only looks while it is on Wi-Fi. See
 [Update notifications](Updating#update-notifications).
+
+## Reboot
+
+**Settings > Device > Reboot** restarts the board. With the optional power button, you can also hold
+it for 3 seconds and tap **Reboot**. The game and settings are kept, and a linked board goes back to
+its table by itself. It does not restart during an update.
 
 ## Factory reset
 

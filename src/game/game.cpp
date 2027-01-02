@@ -132,6 +132,39 @@ void Game::restart(uint32_t game_id)
     reset_history();
 }
 
+// Turn numbers count seats: the same round and player with n + 1 of them.
+static int turn_with_seat(int turn, int player, int n)
+{
+    if (turn < 1) return turn;
+    const int round = (turn - 1) / n, pos = (turn - 1) % n;
+    const int starter = (player - pos + n) % n;
+    return round * (n + 1) + pos + (pos >= n - starter) + 1;
+}
+
+bool Game::add_player()
+{
+    if (!can_add_player()) return false;
+    const int n = s_.num_players;
+    if (!teams()) {
+        s_.turn = (uint16_t)turn_with_seat(s_.turn, s_.turn_player, n);
+        for (int i = 0; i < hist_.count; i++) {
+            Entry &e = hist_.e[(hist_.head + HISTORY_LEN - 1 - i) % HISTORY_LEN];
+            if (e.stat != (uint8_t)Stat::Turn) continue;
+            const int before = turn_with_seat(e.after - e.delta, e.source, n);
+            e.after = (int16_t)turn_with_seat(e.after, e.player, n);
+            e.delta = (int16_t)(e.after - before);
+        }
+    }
+    s_.num_players++;
+    Player &p = s_.p[n];
+    p.life = (int16_t)start_life(n);
+    for (int i = 0; i < n && shares_life(); i++) if (same_team(i, n)) p.life = s_.p[i].life;
+    snprintf(p.name, NAME_LEN, "Player %d", n + 1);
+    s_.rev++;
+    sealed_ = true;
+    return true;
+}
+
 Setup Game::setup() const
 {
     Setup su;

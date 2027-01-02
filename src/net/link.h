@@ -105,6 +105,10 @@ uint8_t link_code();          // table code (0 when off)
 int     link_boards();        // boards in the game, this one included
 int     link_board_count();   // boards in the roster (host first)
 bool    link_board(int i, LinkBoard *out);
+// Host: a board that joins after Start game waits until the host says what happens (link_admit(), link_add_player(),
+// link_share_out() or link_kick()). out: with the players it would show. Older firmware shows "Joining..." meanwhile.
+bool    link_held(LinkBoard *out);
+void    link_admit(uint32_t board);
 // Players whose board is away from the table. The host decides and tells the
 // others (older firmware ignores that, and its boards only notice a lost host).
 enum class LinkAway : uint8_t {
@@ -123,7 +127,11 @@ uint8_t link_want();          // this board's LINK_W_* (host: AUTO or MANUAL for
 // wait until the host taps Start game. After that, boards that join go
 // straight in.
 uint8_t link_role_players(int players);                    // Kingdoms: whose secret role this board shows, as bits
-int     link_view_players(int players, uint8_t *out);     // this board's share of a new game, 0 = not linked
+int     link_view_players(int players, uint8_t *out, bool fresh);   // this board's share, 0 = not linked. fresh: of a new game
+void    link_share_out();       // host: split the players between all boards again, also the ones that came late
+void    link_kick(uint32_t board);         // host: this board (LinkBoard::id) out of the table. It can join again
+bool    link_kicked();                     // joined board, once: the host did that. link_stop() is next
+bool    link_add_player(uint32_t board);   // host: one more player in the game that is on, shown on this board (LinkBoard::id)
 void    link_set_players(uint8_t want, uint8_t mask);   // this board: LINK_W_*, mask for LINK_W_MANUAL
 bool    link_started();
 bool    link_waiting();       // joined board: waiting for the host to start
